@@ -1,4 +1,4 @@
-# HomeSync 🏠
+# HomeSync 
 
 HomeSync is a mobile app that helps people who live together — roommates, couples,
 and families — share chores, bills, shopping lists, and reminders in one place.
