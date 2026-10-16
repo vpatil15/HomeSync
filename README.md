@@ -1,34 +1,47 @@
-# HomeSync
+# HomeSync 🏠
 
-Shared household organizer for CSEN 268 Group 7, based on the project outline
-by Aidan Allen and Vaishnavi Patil.
+HomeSync is a mobile app that helps people who live together — roommates, couples,
+and families — share chores, bills, shopping lists, and reminders in one place.
 
-This starter separates a Flutter mobile frontend from Firebase backend
-configuration. It includes one placeholder dashboard. Household coordination,
-login, photo uploads, and reminders will be built in later stages.
+This is our final project for **CSEN 268** (Group 7).
 
-Start with [the Mac setup guide](docs/MAC_SETUP.md). It covers software
-installation, creating the full native Flutter project, running the app,
-connecting Firebase later, and publishing the whole project to GitHub.
+**Team:** Aidan Allen, Vaishnavi Patil
 
-## Folders
+---
 
-- `frontend/lib/main.dart`: starts the app.
-- `frontend/lib/app.dart`: theme and initial screen.
-- `frontend/lib/features/`: screens grouped by household feature.
-- `frontend/lib/shared/`: reusable widgets, models, and service adapters.
-- `frontend/assets/`: images and fonts to add later; register them in pubspec.yaml when used.
-- `backend/`: Firebase rules, indexes, and a reserved Cloud Functions folder.
-- `docs/`: setup instructions and the first feature milestones.
-- `scripts/bootstrap_mac.sh`: generates missing platform projects and installs app packages.
+## What the app can do right now
 
-Android, iOS, and web platform folders are generated on your Mac by the setup
-script. They are not included in the downloaded starter yet. Commit them after
-setup, along with `frontend/pubspec.lock`, to share a reproducible app.
+- **Sign up** with first name, last name, email, date of birth (picked from a calendar),
+  password, and confirm password
+- **Log in** with email and password
+- **Form checks** — shows a message if a field is empty, the email is invalid,
+  the password is too short, or the passwords don't match
+- **Dashboard** with a welcome message and a log out button
 
-## Current verification
+> **Note:** Accounts are saved only while the app is open. If you close the app,
+> you will need to sign up again. This will be fixed when we connect Firebase.
 
-The starter's JSON and shell syntax were checked in the preparation workspace.
-Flutter is not installed there, so compilation and device testing must be
-completed on your Mac. The setup script runs Flutter's analyzer after installing
-dependencies. Firebase is deliberately not initialized in main.dart yet.
+## Coming soon
+
+- Join a household with an invite code
+- Shared weekly calendar
+- Chores and chore history
+- Bills and expense splitting
+- Shared shopping list
+- Receipt photos using the camera
+- Reminders using push notifications
+
+---
+
+## Built with
+
+| Tool | What we use it for |
+|------|--------------------|
+| Flutter & Dart | Building the app |
+| Firebase Authentication | Login *(coming soon)* |
+| Cloud Firestore | Saving household data *(coming soon)* |
+| Firebase Cloud Messaging | Reminders *(coming soon)* |
+
+---
+
+## Project folders
