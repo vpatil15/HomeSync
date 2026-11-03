@@ -1,9 +1,6 @@
-
-
 import 'package:flutter/material.dart';
 
-import '../../../shared/services/auth_service.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../../core/app_scope.dart';
 import '../../bulletin_board/screens/bulletin_board_screen.dart';
 import '../../shopping/screens/shopping_screen.dart';
 import '../../chores/screens/chores_screen.dart';
@@ -44,17 +41,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     SettingsScreen(),
   ];
 
-  Future<void> _logOut() async {
-    await AuthService.instance.logOut();
-
-    if (!mounted) return;
-
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => const LoginScreen(),
-      ),
-    );
-  }
+  // AuthGate shows the login screen once the logout finishes.
+  Future<void> _logOut() => AppScope.services(context).auth.logOut();
 
   @override
   Widget build(BuildContext context) {
@@ -71,11 +59,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
-
       body: SafeArea(
         child: _screens[_selectedIndex],
       ),
-
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         type: BottomNavigationBarType.fixed,
@@ -85,7 +71,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         selectedFontSize: 11,
         unselectedFontSize: 10,
         showUnselectedLabels: true,
-
         items: List.generate(
           _screenTitles.length,
           (index) => BottomNavigationBarItem(
@@ -93,7 +78,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             label: _screenTitles[index],
           ),
         ),
-
         onTap: (index) {
           setState(() {
             _selectedIndex = index;

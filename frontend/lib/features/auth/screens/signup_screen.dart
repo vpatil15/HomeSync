@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/services/auth_service.dart';
+import '../../../core/app_scope.dart';
+import '../../../shared/utils/email.dart';
+import '../../profile/models/user_profile.dart';
+import '../data/auth_repository.dart';
 import '../validators.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -54,24 +57,42 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Future<void> _signUp() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
+    final services = AppScope.services(context);
+    final email = normalizeEmail(_emailController.text);
     try {
-      await AuthService.instance.signUp(
-        firstName: _firstNameController.text,
-        lastName: _lastNameController.text,
-        email: _emailController.text,
-        dateOfBirth: _dateOfBirth!,
+      final uid = await services.auth.signUp(
+        email: email,
         password: _passwordController.text,
       );
+      try {
+        await services.users.createProfile(UserProfile(
+          uid: uid,
+          firstName: _firstNameController.text.trim(),
+          lastName: _lastNameController.text.trim(),
+          email: email,
+          dateOfBirth: _dateOfBirth!,
+        ));
+      } finally {
+        // Firebase logs new accounts in; log out so the person logs in
+        // themselves on the login screen.
+        await services.auth.logOut();
+      }
       if (!mounted) return;
       // Return to the login screen with the email so it can be prefilled.
-      Navigator.of(context).pop(_emailController.text.trim());
+      Navigator.of(context).pop(email);
     } on AuthException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(e.message)));
+      _showError(e.message);
+    } on Exception {
+      _showError('Could not create your account. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

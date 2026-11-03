@@ -1,56 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:homesync/app.dart';
-import 'package:homesync/features/dashboard/screens/dashboard_screen.dart';
+import 'package:homesync/features/bulletin_board/screens/bulletin_board_screen.dart';
+import 'package:homesync/features/household/screens/household_setup_screen.dart';
+
+import 'fakes/fake_backend.dart';
+import 'helpers.dart';
 
 void main() {
-  Future<void> enter(WidgetTester tester, String label, String text) async {
-    await tester.enterText(find.widgetWithText(TextFormField, label), text);
-  }
-
-  testWidgets('sign up returns to login, then login opens dashboard',
-      (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(const HomeSyncApp());
+  testWidgets(
+      'sign up returns to login; first login sets up a household, then the '
+      'app opens', (tester) async {
+    final backend = FakeBackend();
+    await pumpApp(tester, backend);
 
     await tester.tap(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.pumpAndSettle();
     expect(find.text('Create Account'), findsOneWidget);
 
-    await enter(tester, 'First Name', 'Ada');
-    await enter(tester, 'Last Name', 'Lovelace');
-    await enter(tester, 'Email ID', 'ada@example.com');
+    await enterField(tester, 'First Name', 'Ada');
+    await enterField(tester, 'Last Name', 'Lovelace');
+    await enterField(tester, 'Email ID', 'Ada@Example.com');
     await tester.tap(find.widgetWithText(TextFormField, 'Date of Birth'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    await enter(tester, 'Password', 'secret1');
-    await enter(tester, 'Confirm Password', 'secret1');
+    await enterField(tester, 'Password', 'secret1');
+    await enterField(tester, 'Confirm Password', 'secret1');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
     await tester.pumpAndSettle();
 
+    // Back on login, logged out, with the email filled in.
     expect(find.text('Account created. Please log in.'), findsOneWidget);
     expect(find.text('ada@example.com'), findsOneWidget);
+    expect(backend.currentUid, isNull);
+    expect(backend.users.values.single.firstName, 'Ada');
 
-    await enter(tester, 'Password', 'secret1');
+    await enterField(tester, 'Password', 'secret1');
     await tester.tap(find.widgetWithText(FilledButton, 'Log In'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DashboardScreen), findsOneWidget);
-    expect(find.text('Welcome, Ada!'), findsOneWidget);
+    expect(find.byType(HouseholdSetupScreen), findsOneWidget);
+    await tester.tap(find.text('Create Household'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BulletinBoardScreen), findsOneWidget);
+    expect(backend.households.values.single.name, "Ada's Home");
   });
 
   testWidgets('sign up shows errors for empty and mismatched fields',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(const HomeSyncApp());
+    await pumpApp(tester, FakeBackend());
     await tester.tap(find.widgetWithText(TextButton, 'Sign Up'));
     await tester.pumpAndSettle();
 
-    await enter(tester, 'Password', 'secret1');
-    await enter(tester, 'Confirm Password', 'secret2');
+    await enterField(tester, 'Password', 'secret1');
+    await enterField(tester, 'Confirm Password', 'secret2');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign Up'));
     await tester.pumpAndSettle();
 
@@ -60,11 +64,28 @@ void main() {
   });
 
   testWidgets('login rejects unknown account', (tester) async {
-    await tester.pumpWidget(const HomeSyncApp());
-    await enter(tester, 'Email ID', 'nobody@example.com');
-    await enter(tester, 'Password', 'whatever');
+    await pumpApp(tester, FakeBackend());
+    await enterField(tester, 'Email ID', 'nobody@example.com');
+    await enterField(tester, 'Password', 'whatever');
     await tester.tap(find.widgetWithText(FilledButton, 'Log In'));
     await tester.pumpAndSettle();
     expect(find.text('Incorrect email or password.'), findsOneWidget);
+  });
+
+  testWidgets('an invited person can join the household after logging in',
+      (tester) async {
+    final setup = householdWithAda();
+    final backend = setup.backend;
+    final priyaUid =
+        backend.addUser(firstName: 'Priya', email: 'priya@example.com');
+    backend.logIn(priyaUid);
+    await pumpApp(tester, backend);
+
+    expect(find.text('Test Home'), findsOneWidget);
+    await tester.tap(find.text('Join'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BulletinBoardScreen), findsOneWidget);
+    expect(backend.users[priyaUid]!.householdId, setup.householdId);
   });
 }

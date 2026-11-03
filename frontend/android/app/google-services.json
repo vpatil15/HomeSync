@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1066710470194",
+    "project_id": "homesync-g7",
+    "storage_bucket": "homesync-g7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1066710470194:android:2edf6d5f7765df1fa1762b",
+        "android_client_info": {
+          "package_name": "com.group7.homesync"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyATI72Bn7bIgeSaqzD1u383_-pB0Gh_C8c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

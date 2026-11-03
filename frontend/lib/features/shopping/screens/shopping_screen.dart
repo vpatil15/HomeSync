@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class ShoppingScreen extends StatelessWidget {
