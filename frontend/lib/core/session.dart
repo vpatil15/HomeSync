@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../features/chores/models/chore.dart';
+import '../features/expenses/logic/finance_rules.dart';
+import '../features/expenses/models/bill.dart';
+import '../features/expenses/models/expense.dart';
+import '../features/expenses/models/payment.dart';
 import '../features/household/models/household.dart';
 import '../features/household/models/household_member.dart';
 import '../features/profile/models/user_profile.dart';
@@ -19,7 +23,7 @@ enum SessionStatus {
 }
 
 /// Everything the screens need about the logged-in person: their profile,
-/// household, members and chores. It listens to the backend, so every screen
+/// household, members, chores and money. It listens to the backend, so every screen
 /// updates live when anyone in the household changes something.
 class Session extends ChangeNotifier {
   Session(this._services) {
@@ -39,6 +43,9 @@ class Session extends ChangeNotifier {
   Household? _household;
   List<HouseholdMember> _members = const [];
   List<Chore> _chores = const [];
+  List<Expense> _expenses = const [];
+  List<Bill> _bills = const [];
+  List<Payment> _payments = const [];
   List<PendingInvite> _invites = const [];
 
   UserProfile? get profile => _profile;
@@ -76,6 +83,42 @@ class Session extends ChangeNotifier {
   Chore? choreById(String id) {
     for (final chore in _chores) {
       if (chore.id == id) return chore;
+    }
+    return null;
+  }
+
+  /// Newest first.
+  List<Expense> get expenses =>
+      [..._expenses]..sort((a, b) => b.date.compareTo(a.date));
+
+  /// Unpaid bills first (soonest due first), then paid one-time bills.
+  List<Bill> get bills {
+    final sorted = [..._bills];
+    sorted.sort((a, b) {
+      if (a.isPaid != b.isPaid) return a.isPaid ? 1 : -1;
+      return a.dueDate.compareTo(b.dueDate);
+    });
+    return sorted;
+  }
+
+  /// Newest first.
+  List<Payment> get payments =>
+      [..._payments]..sort((a, b) => b.date.compareTo(a.date));
+
+  /// How much each person owes me (negative: I owe them).
+  Map<String, int> get balances =>
+      FinanceRules.balancesWith(currentMemberId, _expenses, _payments);
+
+  Expense? expenseById(String id) {
+    for (final expense in _expenses) {
+      if (expense.id == id) return expense;
+    }
+    return null;
+  }
+
+  Bill? billById(String id) {
+    for (final bill in _bills) {
+      if (bill.id == id) return bill;
     }
     return null;
   }
@@ -147,6 +190,18 @@ class Session extends ChangeNotifier {
             _update((chores) => _chores = chores),
             onError: (_) => _forgetHousehold(),
           ),
+      _services.finances.watchExpenses(householdId).listen(
+            _update((expenses) => _expenses = expenses),
+            onError: (Object e) => debugPrint('Could not load expenses: $e'),
+          ),
+      _services.finances.watchBills(householdId).listen(
+            _update((bills) => _bills = bills),
+            onError: (Object e) => debugPrint('Could not load bills: $e'),
+          ),
+      _services.finances.watchPayments(householdId).listen(
+            _update((payments) => _payments = payments),
+            onError: (Object e) => debugPrint('Could not load payments: $e'),
+          ),
     ]);
   }
 
@@ -179,6 +234,9 @@ class Session extends ChangeNotifier {
     _household = null;
     _members = const [];
     _chores = const [];
+    _expenses = const [];
+    _bills = const [];
+    _payments = const [];
     _invites = const [];
   }
 

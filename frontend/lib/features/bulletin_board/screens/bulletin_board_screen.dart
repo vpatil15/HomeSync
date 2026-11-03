@@ -59,15 +59,20 @@ class _BulletinBoardScreenState
       ),
       child: Row(
         children: [
-          const Spacer(),
-          Text(
-            'Bulletin Board',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
+          // Expanded lets the title shrink on narrow phones instead of
+          // overflowing the row.
+          Expanded(
+            child: Text(
+              'Bulletin Board',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
-          const Spacer(),
           IconButton(
             onPressed: () {
               // TODO: Open the post creation screen.

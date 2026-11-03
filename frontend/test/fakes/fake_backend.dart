@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:homesync/core/app_services.dart';
 import 'package:homesync/features/auth/data/auth_repository.dart';
 import 'package:homesync/features/chores/data/chore_repository.dart';
 import 'package:homesync/features/chores/models/chore.dart';
+import 'package:homesync/features/expenses/data/finance_repository.dart';
+import 'package:homesync/features/expenses/models/bill.dart';
+import 'package:homesync/features/expenses/models/expense.dart';
+import 'package:homesync/features/expenses/models/payment.dart';
 import 'package:homesync/features/household/data/household_repository.dart';
 import 'package:homesync/features/household/models/household.dart';
 import 'package:homesync/features/household/models/household_member.dart';
@@ -24,6 +29,10 @@ class FakeBackend {
   final Map<String, Household> households = {};
   final Map<String, Map<String, HouseholdMember>> members = {};
   final Map<String, Map<String, Chore>> chores = {};
+  final Map<String, Map<String, Expense>> expenses = {};
+  final Map<String, Map<String, Bill>> bills = {};
+  final Map<String, Map<String, Payment>> payments = {};
+  final Map<String, Map<String, Uint8List>> receipts = {};
 
   /// Extra details stored with invitations: (householdName, invitedByName).
   final Map<String, (String, String)> inviteDetails = {};
@@ -33,6 +42,7 @@ class FakeBackend {
     users: _FakeUsers(this),
     households: _FakeHouseholds(this),
     chores: _FakeChores(this),
+    finances: _FakeFinances(this),
   );
 
   String newId(String prefix) => '$prefix${_nextId++}';
@@ -89,6 +99,10 @@ class FakeBackend {
       ),
     };
     chores[id] = {};
+    expenses[id] = {};
+    bills[id] = {};
+    payments[id] = {};
+    receipts[id] = {};
     users[ownerUid] = owner.copyWith(householdId: id);
     return id;
   }
@@ -333,6 +347,114 @@ class _FakeChores implements ChoreRepository {
       final id = _db.newId('chore');
       _db.chores[householdId]![id] = nextOccurrence.copyWith(id: id);
     }
+    _db._changed();
+  }
+}
+
+class _FakeFinances implements FinanceRepository {
+  _FakeFinances(this._db);
+
+  final FakeBackend _db;
+
+  @override
+  Stream<List<Expense>> watchExpenses(String householdId) =>
+      _db._watch(() => _db.expenses[householdId]?.values.toList() ?? const []);
+
+  @override
+  Stream<List<Bill>> watchBills(String householdId) =>
+      _db._watch(() => _db.bills[householdId]?.values.toList() ?? const []);
+
+  @override
+  Stream<List<Payment>> watchPayments(String householdId) =>
+      _db._watch(() => _db.payments[householdId]?.values.toList() ?? const []);
+
+  @override
+  Future<String> addExpense(
+    String householdId,
+    Expense expense, {
+    Uint8List? receiptJpeg,
+  }) async {
+    final id = _db.newId('expense');
+    _db.expenses[householdId]![id] =
+        expense.copyWith(id: id, hasReceipt: receiptJpeg != null);
+    if (receiptJpeg != null) _db.receipts[householdId]![id] = receiptJpeg;
+    _db._changed();
+    return id;
+  }
+
+  @override
+  Future<void> updateExpense(String householdId, Expense expense) async {
+    _db.expenses[householdId]![expense.id] = expense;
+    _db._changed();
+  }
+
+  @override
+  Future<void> deleteExpense(String householdId, String expenseId) async {
+    _db.expenses[householdId]!.remove(expenseId);
+    _db.receipts[householdId]!.remove(expenseId);
+    _db._changed();
+  }
+
+  @override
+  Stream<Uint8List?> watchReceipt(String householdId, String expenseId) =>
+      _db._watch(() => _db.receipts[householdId]?[expenseId]);
+
+  @override
+  Future<void> saveReceipt(
+      String householdId, String expenseId, Uint8List jpeg) async {
+    _db.receipts[householdId]![expenseId] = jpeg;
+    final expense = _db.expenses[householdId]![expenseId]!;
+    _db.expenses[householdId]![expenseId] = expense.copyWith(hasReceipt: true);
+    _db._changed();
+  }
+
+  @override
+  Future<void> deleteReceipt(String householdId, String expenseId) async {
+    _db.receipts[householdId]!.remove(expenseId);
+    final expense = _db.expenses[householdId]![expenseId]!;
+    _db.expenses[householdId]![expenseId] = expense.copyWith(hasReceipt: false);
+    _db._changed();
+  }
+
+  @override
+  Future<String> addBill(String householdId, Bill bill) async {
+    final id = _db.newId('bill');
+    _db.bills[householdId]![id] = bill.copyWith(id: id);
+    _db._changed();
+    return id;
+  }
+
+  @override
+  Future<void> updateBill(String householdId, Bill bill) async {
+    _db.bills[householdId]![bill.id] = bill;
+    _db._changed();
+  }
+
+  @override
+  Future<void> deleteBill(String householdId, String billId) async {
+    _db.bills[householdId]!.remove(billId);
+    _db._changed();
+  }
+
+  @override
+  Future<void> payBill(
+      String householdId, Bill updatedBill, Expense expense) async {
+    _db.bills[householdId]![updatedBill.id] = updatedBill;
+    final id = _db.newId('expense');
+    _db.expenses[householdId]![id] = expense.copyWith(id: id);
+    _db._changed();
+  }
+
+  @override
+  Future<void> addPayment(String householdId, Payment payment) async {
+    final id = _db.newId('payment');
+    _db.payments[householdId]![id] = payment.copyWith(id: id);
+    _db._changed();
+  }
+
+  @override
+  Future<void> deletePayment(String householdId, String paymentId) async {
+    _db.payments[householdId]!.remove(paymentId);
     _db._changed();
   }
 }

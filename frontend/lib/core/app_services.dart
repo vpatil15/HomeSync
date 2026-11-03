@@ -2,6 +2,8 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/firebase_auth_repository.dart';
 import '../features/chores/data/chore_repository.dart';
 import '../features/chores/data/firestore_chore_repository.dart';
+import '../features/expenses/data/finance_repository.dart';
+import '../features/expenses/data/firestore_finance_repository.dart';
 import '../features/household/data/firestore_household_repository.dart';
 import '../features/household/data/household_repository.dart';
 import '../features/profile/data/firestore_user_repository.dart';
@@ -15,6 +17,7 @@ class AppServices {
     required this.users,
     required this.households,
     required this.chores,
+    required this.finances,
   });
 
   factory AppServices.firebase() {
@@ -23,6 +26,7 @@ class AppServices {
       users: FirestoreUserRepository(),
       households: FirestoreHouseholdRepository(),
       chores: FirestoreChoreRepository(),
+      finances: FirestoreFinanceRepository(),
     );
   }
 
@@ -30,4 +34,5 @@ class AppServices {
   final UserRepository users;
   final HouseholdRepository households;
   final ChoreRepository chores;
+  final FinanceRepository finances;
 }
