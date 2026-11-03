@@ -24,6 +24,10 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>HomeSync uses the camera to take photos of receipts.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>HomeSync lets you choose receipt photos from your library.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
