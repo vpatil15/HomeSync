@@ -1,9 +1,201 @@
 rules_version = '2';
+
+// HomeSync security rules. The app checks these rules too, but only the
+// rules here are trusted: they run on Google's servers for every read and
+// write. Deploy with:  firebase deploy --only firestore --project <project-id>
+//
+// Data layout:
+//   users/{uid}                                  profile + householdId
+//   households/{householdId}                     name, ownerId, address
+//   households/{householdId}/members/{email}     name, email, status, role, uid
+//   households/{householdId}/chores/{choreId}    task details and status
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Initial placeholder: no app data access until household rules are built.
-    match /{document=**} {
-      allow read, write: if false;
+
+    // ---------- Helpers ----------
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    // Household members are identified by their lowercase email.
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function householdPath(householdId) {
+      return /databases/$(database)/documents/households/$(householdId);
+    }
+
+    function myMemberPath(householdId) {
+      return /databases/$(database)/documents/households/$(householdId)/members/$(myEmail());
+    }
+
+    // Someone who has joined the household (invited people have not yet).
+    function isMember(householdId) {
+      return signedIn()
+        && exists(myMemberPath(householdId))
+        && get(myMemberPath(householdId)).data.status == 'active';
+    }
+
+    function isOwner(householdId) {
+      return isMember(householdId)
+        && get(householdPath(householdId)).data.ownerId == request.auth.uid;
+    }
+
+    // True when a write changes only the listed fields.
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // ---------- Users ----------
+
+    match /users/{uid} {
+      function isSelf() {
+        return signedIn() && request.auth.uid == uid;
+      }
+
+      // householdId may be cleared, kept, or set to a household where this
+      // person is an active member once the write finishes (create or join).
+      function validHouseholdId() {
+        let householdId = request.resource.data.get('householdId', null);
+        return householdId == null
+          || householdId == resource.data.get('householdId', null)
+          || isActiveMemberAfterWrite(householdId);
+      }
+
+      function isActiveMemberAfterWrite(householdId) {
+        let memberPath = /databases/$(database)/documents/households/$(householdId)/members/$(myEmail());
+        return existsAfter(memberPath)
+          && getAfter(memberPath).data.status == 'active';
+      }
+
+      allow read: if isSelf();
+      allow create: if isSelf()
+        && request.resource.data.email == myEmail()
+        && request.resource.data.get('householdId', null) == null;
+      allow update: if isSelf()
+        && request.resource.data.email == resource.data.email
+        && validHouseholdId();
+      allow delete: if false;
+    }
+
+    // ---------- Households ----------
+
+    match /households/{householdId} {
+      allow read: if isMember(householdId);
+
+      // Created in one batch together with the owner's member record.
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && existsAfter(myMemberPath(householdId));
+
+      // Any member can edit the name and address. The owner never changes.
+      allow update: if isMember(householdId)
+        && onlyChanges(['name', 'address']);
+
+      allow delete: if false;
+
+      // ---------- Members and invitations ----------
+
+      match /members/{memberId} {
+        function isMe() {
+          return signedIn() && memberId == myEmail();
+        }
+
+        function incoming() {
+          return request.resource.data;
+        }
+
+        allow read: if isMember(householdId) || isMe();
+
+        allow create: if
+          // The owner's own record, written with a brand-new household.
+          (isMe()
+            && !exists(householdPath(householdId))
+            && getAfter(householdPath(householdId)).data.ownerId == request.auth.uid
+            && incoming().status == 'active'
+            && incoming().role == 'owner'
+            && incoming().uid == request.auth.uid
+            && incoming().email == memberId)
+          // An invitation sent by someone who has joined.
+          || (isMember(householdId)
+            && incoming().status == 'invited'
+            && incoming().role == 'member'
+            && incoming().email == memberId
+            && incoming().uid == null);
+
+        allow update: if
+          // Accepting an invitation sent to my own email.
+          (isMe()
+            && resource.data.status == 'invited'
+            && incoming().status == 'active'
+            && incoming().uid == request.auth.uid
+            && onlyChanges(['status', 'uid', 'name', 'joinedAt']))
+          // Changing my own display name.
+          || (isMember(householdId) && isMe() && onlyChanges(['name']));
+
+        allow delete: if
+          // Leaving, or declining my invitation. The owner cannot leave.
+          (isMe() && resource.data.role != 'owner')
+          // Any member can cancel an invitation.
+          || (isMember(householdId) && resource.data.status == 'invited')
+          // The owner can remove anyone except themselves.
+          || (isOwner(householdId) && resource.data.role != 'owner');
+      }
+
+      // ---------- Chores ----------
+
+      match /chores/{choreId} {
+        function incoming() {
+          return request.resource.data;
+        }
+
+        // The approver must always be one of the collaborators.
+        function validChore() {
+          return incoming().title is string
+            && incoming().title.size() > 0
+            && incoming().collaboratorIds is list
+            && incoming().collaboratorIds.size() > 0
+            && incoming().approverId in incoming().collaboratorIds;
+        }
+
+        function statusChange(from, to) {
+          return resource.data.status == from && incoming().status == to;
+        }
+
+        allow read: if isMember(householdId);
+
+        allow create: if isMember(householdId)
+          && validChore()
+          && incoming().status == 'open';
+
+        allow update: if isMember(householdId) && validChore() && (
+          // Changing the approver or handing over, without changing status.
+          (incoming().status == resource.data.status
+            && resource.data.status != 'completed')
+          // A collaborator marks the task done.
+          || (statusChange('open', 'awaitingApproval')
+            && myEmail() in resource.data.collaboratorIds
+            && incoming().markedDoneById == myEmail())
+          // Only the approver approves the task or sends it back.
+          || ((statusChange('awaitingApproval', 'completed')
+               || statusChange('awaitingApproval', 'open'))
+            && myEmail() == resource.data.approverId)
+        );
+
+        allow delete: if isMember(householdId);
+      }
+    }
+
+    // ---------- Finding my invitations ----------
+
+    // Lets a person list invitations sent to their email across all
+    // households (a "collection group" query on members).
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.email == myEmail();
     }
   }
 }

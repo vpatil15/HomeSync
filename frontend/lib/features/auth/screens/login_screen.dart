@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/services/auth_service.dart';
-import '../../dashboard/screens/dashboard_screen.dart';
+import '../../../core/app_scope.dart';
+import '../data/auth_repository.dart';
 import '../validators.dart';
 import 'signup_screen.dart';
 
@@ -30,14 +30,11 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await AuthService.instance.logIn(
-        email: _emailController.text,
-        password: _passwordController.text,
-      );
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const DashboardScreen()),
-      );
+      // AuthGate shows the app as soon as the login succeeds.
+      await AppScope.services(context).auth.logIn(
+            email: _emailController.text,
+            password: _passwordController.text,
+          );
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -45,6 +42,29 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _resetPassword() async {
+    final emailError = Validators.email(_emailController.text);
+    if (emailError != null) {
+      _showMessage('Enter your email above, then tap "Forgot password?"');
+      return;
+    }
+    try {
+      await AppScope.services(context)
+          .auth
+          .sendPasswordReset(_emailController.text);
+      _showMessage(
+          'Password reset email sent to ${_emailController.text.trim()}');
+    } on AuthException catch (e) {
+      _showMessage(e.message);
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openSignUp() async {
@@ -117,7 +137,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     validator: (value) =>
                         Validators.required(value, 'password'),
                   ),
-                  const SizedBox(height: 24),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _loading ? null : _resetPassword,
+                      child: const Text('Forgot password?'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   FilledButton(
                     onPressed: _loading ? null : _logIn,
                     style: FilledButton.styleFrom(
