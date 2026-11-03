@@ -14,11 +14,6 @@ class _BulletinBoardScreenState
   final TextEditingController _messageController =
       TextEditingController();
 
-  static const Color backgroundColor = Color(0xFFF2FAF6);
-  static const Color primaryColor = Color(0xFF2D746A);
-  static const Color bannerColor = Color(0xFFE8F5EC);
-  static const Color textColor = Color(0xFF222D2A);
-
   @override
   void dispose() {
     _messageController.dispose();
@@ -30,7 +25,7 @@ class _BulletinBoardScreenState
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: backgroundColor,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SafeArea(
           child: Column(
             children: [
@@ -55,6 +50,8 @@ class _BulletinBoardScreenState
 
   // Header
   Widget _buildHeader() {
+    final theme = Theme.of(context);
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: 24,
@@ -63,12 +60,11 @@ class _BulletinBoardScreenState
       child: Row(
         children: [
           const Spacer(),
-          const Text(
+          Text(
             'Bulletin Board',
-            style: TextStyle(
+            style: theme.textTheme.headlineSmall?.copyWith(
               fontSize: 28,
               fontWeight: FontWeight.w700,
-              color: textColor,
             ),
           ),
           const Spacer(),
@@ -76,13 +72,14 @@ class _BulletinBoardScreenState
             onPressed: () {
               // TODO: Open the post creation screen.
             },
-            icon: const Icon(
+            icon: Icon(
               Icons.arrow_upward_rounded,
-              color: Color(0xFF53A76D),
+              color: theme.colorScheme.primary,
               size: 30,
             ),
             style: IconButton.styleFrom(
-              backgroundColor: bannerColor,
+              backgroundColor:
+                  theme.colorScheme.surfaceContainerHighest,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
               ),
@@ -95,6 +92,8 @@ class _BulletinBoardScreenState
 
   // Household banner and member avatars
   Widget _buildHouseholdBanner() {
+    final theme = Theme.of(context);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -103,7 +102,7 @@ class _BulletinBoardScreenState
             height: 150,
             width: double.infinity,
             decoration: BoxDecoration(
-              color: bannerColor,
+              color: theme.colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(28),
             ),
             // Add household information or an image here later.
@@ -127,44 +126,49 @@ class _BulletinBoardScreenState
   }
 
   Widget _buildAvatar() {
+    final theme = Theme.of(context);
+
     return Container(
       width: 66,
       height: 66,
       decoration: BoxDecoration(
-        color: bannerColor,
+        color: theme.colorScheme.surfaceContainerHighest,
         shape: BoxShape.circle,
         border: Border.all(
-          color: Colors.white,
+          color: theme.colorScheme.surface,
           width: 3,
         ),
       ),
-      child: const Icon(
+      child: Icon(
         Icons.person_outline_rounded,
         size: 42,
-        color: Color(0xFF7B9F84),
+        color: theme.colorScheme.primary,
       ),
     );
   }
 
   // Messages and Activities tabs
   Widget _buildTabs() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 24),
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Align(
         alignment: Alignment.centerLeft,
         child: TabBar(
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          labelColor: textColor,
-          unselectedLabelColor: textColor,
-          labelStyle: TextStyle(
+          labelColor: theme.colorScheme.onSurface,
+          unselectedLabelColor:
+              theme.colorScheme.onSurfaceVariant,
+          labelStyle: const TextStyle(
             fontSize: 23,
             fontWeight: FontWeight.w700,
           ),
-          indicatorColor: primaryColor,
+          indicatorColor: theme.colorScheme.primary,
           indicatorWeight: 4,
           dividerColor: Colors.transparent,
-          tabs: [
+          tabs: const [
             Tab(text: 'Messages'),
             Tab(text: 'Activities'),
           ],
@@ -175,6 +179,8 @@ class _BulletinBoardScreenState
 
   // Message input
   Widget _buildMessageComposer() {
+    final theme = Theme.of(context);
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
       child: Row(
@@ -187,27 +193,27 @@ class _BulletinBoardScreenState
               onSubmitted: (_) => _sendMessage(),
               decoration: InputDecoration(
                 hintText: 'Your message ...',
-                hintStyle: const TextStyle(
-                  color: Color(0xFFA5ACA8),
+                hintStyle: TextStyle(
+                  color: theme.colorScheme.onSurfaceVariant,
                   fontSize: 20,
                 ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: theme.colorScheme.surface,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 18,
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(5),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF9AA9A2),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.outline,
                     width: 1.5,
                   ),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(5),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF9AA9A2),
+                  borderSide: BorderSide(
+                    color: theme.colorScheme.outline,
                     width: 1.5,
                   ),
                 ),
@@ -217,12 +223,12 @@ class _BulletinBoardScreenState
           const SizedBox(width: 12),
           TextButton(
             onPressed: _sendMessage,
-            child: const Text(
+            child: Text(
               'Send',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: primaryColor,
+                color: theme.colorScheme.primary,
               ),
             ),
           ),
@@ -248,13 +254,15 @@ class _MessagesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.expand(
+    return SizedBox.expand(
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Center(
           child: Text(
             'No messages yet',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -267,13 +275,15 @@ class _ActivitiesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.expand(
+    return SizedBox.expand(
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Center(
           child: Text(
             'No activities yet',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
