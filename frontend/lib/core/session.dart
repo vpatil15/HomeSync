@@ -50,6 +50,7 @@ class Session extends ChangeNotifier {
 
   UserProfile? get profile => _profile;
   Household? get household => _household;
+  String? get userId => _uid;
   List<HouseholdMember> get members => _members;
   List<PendingInvite> get invites => _invites;
 
