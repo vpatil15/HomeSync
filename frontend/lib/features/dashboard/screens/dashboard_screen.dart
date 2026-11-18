@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/session.dart';
 import '../../../core/app_scope.dart';
 import '../../bulletin_board/presentation/screens/bulletin_board_screen.dart';
-import '../../shopping/screens/shopping_screen.dart';
+import '../../shopping/presentation/screens/shopping_screen.dart';
 import '../../chores/screens/chores_screen.dart';
 import '../../expenses/screens/expenses_screen.dart';
 import '../../profile/screens/settings_screen.dart';

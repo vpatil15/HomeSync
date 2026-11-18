@@ -32,20 +32,24 @@ class FirebaseBulletinBoardRepository
         .collection('activities');
   }
 
-  // Watch messages in real time
   @override
-  Stream<List<BulletinMessage>> watchMessages(
-    String householdId,
-  ) {
-    return _messages(householdId)
-        .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) {
-      return snapshot.docs
-          .map((doc) => BulletinMessage.fromFirestore(doc))
-          .toList();
-    });
-  }
+Stream<List<BulletinMessage>> watchMessages(
+  String householdId,
+) {
+  print('========== BULLETIN DEBUG ==========');
+  print('Household ID: $householdId');
+
+  return _messages(householdId)
+      .orderBy('createdAt', descending: true)
+      .snapshots()
+      .map((snapshot) {
+    print('Bulletin documents: ${snapshot.docs.length}');
+
+    return snapshot.docs
+        .map((doc) => BulletinMessage.fromFirestore(doc))
+        .toList();
+  });
+}
 
   // Send a message to Firestore
   @override

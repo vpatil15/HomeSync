@@ -8,6 +8,8 @@ import '../features/household/data/firestore_household_repository.dart';
 import '../features/household/data/household_repository.dart';
 import '../features/profile/data/firestore_user_repository.dart';
 import '../features/profile/data/user_repository.dart';
+import '../features/shopping/data/shopping_repository.dart';
+import '../features/shopping/data/firebase_shopping_repository.dart';
 
 /// Every repository the app uses, in one place. The app uses the Firebase
 /// versions; tests pass in-memory fakes instead.
@@ -18,6 +20,7 @@ class AppServices {
     required this.households,
     required this.chores,
     required this.finances,
+    required this.shopping,
   });
 
   factory AppServices.firebase() {
@@ -27,6 +30,7 @@ class AppServices {
       households: FirestoreHouseholdRepository(),
       chores: FirestoreChoreRepository(),
       finances: FirestoreFinanceRepository(),
+      shopping: FirebaseShoppingRepository(),
     );
   }
 
@@ -35,4 +39,5 @@ class AppServices {
   final HouseholdRepository households;
   final ChoreRepository chores;
   final FinanceRepository finances;
+  final ShoppingRepository shopping;
 }
