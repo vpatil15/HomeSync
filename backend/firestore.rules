@@ -221,6 +221,56 @@ match /activities/{activityId} {
 }
 
 
+
+      // ---------- Shopping Items ----------
+
+      match /shoppingItems/{itemId} {
+
+        function validShoppingItem() {
+          let data = request.resource.data;
+
+          return data.name is string
+            && data.name.size() > 0
+            && data.subtitle is string
+            && data.price is number
+            && data.price >= 0
+            && data.cartCount is int
+            && data.cartCount >= 0
+            && data.iconCodePoint is int
+            && data.addedBy is string
+            && data.createdAt is timestamp;
+        }
+
+        // Active household members can view the shared shopping list.
+        allow read: if isMember(householdId);
+
+        // Members can add items they created.
+        allow create: if isMember(householdId)
+          && validShoppingItem()
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.cartCount == 0
+          && request.resource.data.createdAt == request.time;
+
+        // Members can edit item details or update cart quantities.
+        allow update: if isMember(householdId)
+          && validShoppingItem()
+          && (
+            onlyChanges([
+              'name',
+              'subtitle',
+              'price',
+              'iconCodePoint'
+            ])
+            ||
+            onlyChanges(['cartCount'])
+          );
+
+        // Members can remove items from the shared list.
+        allow delete: if isMember(householdId);
+      }
+
+
+
       // ---------- Chores ----------
 
       match /chores/{choreId} {
