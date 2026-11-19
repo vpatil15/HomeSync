@@ -6,7 +6,6 @@ import '../../data/firebase_bulletin_board_repository.dart';
 import '../../models/bulletin_message.dart';
 import '../../models/bulletin_activity.dart';
 
-import '../widgets/bulletin_header.dart';
 import '../widgets/household_banner.dart';
 import '../widgets/bulletin_tabs.dart';
 import '../widgets/message_composer.dart';
@@ -110,44 +109,56 @@ class _BulletinBoardScreenState
     );
   }
 
+  
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor:
-          Theme.of(context).scaffoldBackgroundColor,
-      body: SafeArea(
-        child: Column(
-          children: [
-            BulletinHeader(
-              onCreateActivity: _showCreateActivityDialog,
-            ),
+Widget build(BuildContext context) {
+  return Scaffold(
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    body: SafeArea(
+      child: Column(
+        children: [
+          const HouseholdBanner(),
 
-            const HouseholdBanner(),
+          Row(
+            children: [
+              Expanded(
+                child: BulletinTabs(
+                  controller: _tabController,
+                ),
+              ),
 
-            BulletinTabs(
+              if (_tabController.index == 1)
+                Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: IconButton(
+                    onPressed: _showCreateActivityDialog,
+                    icon: const Icon(Icons.add),
+                    tooltip: 'Add Activity',
+                  ),
+                ),
+            ],
+          ),
+
+          Expanded(
+            child: TabBarView(
               controller: _tabController,
+              children: [
+                _buildMessagesTab(),
+                _buildActivitiesTab(),
+              ],
             ),
+          ),
 
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  _buildMessagesTab(),
-                  _buildActivitiesTab(),
-                ],
-              ),
+          if (_tabController.index == 0)
+            MessageComposer(
+              onSend: _sendMessage,
             ),
-
-            // Only show the message composer on Messages tab
-            if (_tabController.index == 0)
-              MessageComposer(
-                onSend: _sendMessage,
-              ),
-          ],
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
+}
+
 
   // Messages tab
   Widget _buildMessagesTab() {

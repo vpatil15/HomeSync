@@ -5,7 +5,6 @@ import '../../../../core/app_scope.dart';
 import '../../models/shopping_item.dart';
 import '../widgets/household_banner.dart';
 import '../widgets/shopping_cart_bar.dart';
-import '../widgets/shopping_header.dart';
 import '../widgets/shopping_item_card.dart';
 import '../widgets/shopping_search_bar.dart';
 import '../widgets/shopping_section_header.dart';
@@ -68,50 +67,68 @@ Future<void> _showItemDialog({
 
 
 
-  Future<void> _saveItem(
-    _ShoppingItemInput input, {
-    ShoppingItem? existingItem,
-  }) async {
-    final householdId = _householdId;
-    final userId = AppScope.session(context).userId;
+Future<void> _saveItem(
+  _ShoppingItemInput input, {
+  ShoppingItem? existingItem,
+}) async {
+  final householdId = _householdId;
+  final userId = AppScope.session(context).userId;
 
-    if (householdId == null || userId == null) return;
+  if (householdId == null || userId == null) return;
 
-    final repository = AppScope.services(context).shopping;
+  final repository = AppScope.services(context).shopping;
 
-    print('SHOPPING: Starting save');
-
-try {
-  if (existingItem == null) {
-    print('SHOPPING: Calling addShoppingItem');
-
-    await repository.addShoppingItem(
-      householdId: householdId,
-      name: input.name,
-      subtitle: input.subtitle,
-      price: input.price,
-      iconCodePoint:
-          Icons.shopping_basket_outlined.codePoint,
-      addedBy: userId,
-    );
-
-    print('SHOPPING: addShoppingItem completed');
-  }
-
-  print('SHOPPING: Save finished');
-
-} catch (error, stackTrace) {
-  print('SHOPPING ERROR: $error');
-  print(stackTrace);
-
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not save shopping item: $error'),
-        ),
+  try {
+    if (existingItem == null) {
+      // Add a new shopping item.
+      await repository.addShoppingItem(
+        householdId: householdId,
+        name: input.name,
+        subtitle: input.subtitle,
+        price: input.price,
+        iconCodePoint: Icons.shopping_basket_outlined.codePoint,
+        addedBy: userId,
+      );
+    } else {
+      // Update an existing shopping item.
+      await repository.updateShoppingItem(
+        householdId: householdId,
+        itemId: existingItem.id,
+        name: input.name,
+        subtitle: input.subtitle,
+        price: input.price,
+        iconCodePoint: existingItem.iconCodePoint,
       );
     }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          existingItem == null
+              ? 'Shopping item added!'
+              : 'Shopping item updated!',
+        ),
+      ),
+    );
+  } catch (error, stackTrace) {
+    print('SHOPPING ERROR: $error');
+    print(stackTrace);
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Could not save shopping item: $error'),
+      ),
+    );
   }
+}
+
+  
+
+
 
   Future<void> _updateQuantity(
     ShoppingItem item,
@@ -255,32 +272,34 @@ try {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  
+@override
+Widget build(BuildContext context) {
+  final theme = Theme.of(context);
 
-    if (_householdId == null || _itemsStream == null) {
-      return Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        body: const Center(
-          child: Text('Set up or join a household to use shopping.'),
-        ),
-      );
-    }
+  if (_householdId == null || _itemsStream == null) {
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      body: const Center(
+        child: Text('Set up or join a household to use shopping.'),
+      ),
+    );
+  }
 
-    return StreamBuilder<List<ShoppingItem>>(
+  return Scaffold(
+    backgroundColor: theme.scaffoldBackgroundColor,
+
+    // The Scaffold and floating button now exist immediately.
+    body: StreamBuilder<List<ShoppingItem>>(
       stream: _itemsStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Scaffold(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Could not load shopping items.\n${snapshot.error}',
-                  textAlign: TextAlign.center,
-                ),
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Could not load shopping items.\n${snapshot.error}',
+                textAlign: TextAlign.center,
               ),
             ),
           );
@@ -288,11 +307,8 @@ try {
 
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return Scaffold(
-            backgroundColor: theme.scaffoldBackgroundColor,
-            body: const Center(
-              child: CircularProgressIndicator(),
-            ),
+          return const Center(
+            child: CircularProgressIndicator(),
           );
         }
 
@@ -315,117 +331,114 @@ try {
           (sum, item) => sum + item.price * item.cartCount,
         );
 
-        return Scaffold(
-          backgroundColor: theme.scaffoldBackgroundColor,
-          body: SafeArea(
-            child: Column(
-              children: [
-                const ShoppingHeader(),
+        return SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 100),
+                  children: [
+                    const HouseholdBanner(),
 
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
+                    const SizedBox(height: 20),
+
+                    ShoppingSearchBar(
+                      controller: _searchController,
+                      onChanged: (_) => setState(() {}),
                     ),
-                    children: [
-                      const SizedBox(height: 8),
 
-                      const HouseholdBanner(),
+                    const SizedBox(height: 24),
 
-                      const SizedBox(height: 20),
+                    ShoppingSectionHeader(
+                      itemCount: items.length,
+                    ),
 
-                      ShoppingSearchBar(
-                        controller: _searchController,
-                        onChanged: (_) => setState(() {}),
-                      ),
+                    const SizedBox(height: 28),
 
-                      const SizedBox(height: 24),
-
-                      ShoppingSectionHeader(
-                        itemCount: items.length,
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FilledButton.icon(
-                          onPressed: () => _showItemDialog(),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add Item'),
+                    if (items.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 48,
                         ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      if (items.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 48,
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.shopping_basket_outlined,
-                                size: 56,
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.shopping_basket_outlined,
+                              size: 56,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Your shopping list is empty',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Add your first household shopping item.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Your shopping list is empty',
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurface,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Add your first household shopping item.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else if (filteredItems.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(32),
-                          child: Center(
-                            child: Text('No matching shopping items found.'),
-                          ),
-                        )
-                      else
-                        ...filteredItems.map(
-                          (item) => ShoppingItemCard(
-                            item: item,
-                            onAdd: () => _updateQuantity(item, 1),
-                            onRemove: () => _updateQuantity(item, -1),
-                            onEdit: () => _showItemDialog(item: item),
-                            onDelete: () => _deleteItem(item),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (filteredItems.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(
+                          child: Text(
+                            'No matching shopping items found.',
                           ),
                         ),
-
-                      const SizedBox(height: 100),
-                    ],
-                  ),
+                      )
+                    else
+                      ...filteredItems.map(
+                        (item) => ShoppingItemCard(
+                          item: item,
+                          onAdd: () => _updateQuantity(item, 1),
+                          onRemove: () => _updateQuantity(item, -1),
+                          onEdit: () => _showItemDialog(item: item),
+                          onDelete: () => _deleteItem(item),
+                        ),
+                      ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          bottomSheet: totalItemsInCart > 0
-              ? ShoppingCartBar(
+              ),
+
+              // Reserve cart space without changing Scaffold layout.
+              if (totalItemsInCart > 0)
+                ShoppingCartBar(
                   totalItems: totalItemsInCart,
                   totalPrice: totalPrice,
                   onPressed: () => _showCart(items),
-                )
-              : null,
+                ),
+            ],
+          ),
         );
       },
-    );
-  }
+    ),
+
+    // Same standard positioning as ChoresScreen.
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: () => _showItemDialog(),
+      icon: const Icon(Icons.add),
+      label: const Text('Add Item'),
+    ),
+
+    floatingActionButtonLocation:
+        FloatingActionButtonLocation.endFloat,
+  );
+}
+
+
+
+
+
 }
 
 class _ShoppingItemInput {
