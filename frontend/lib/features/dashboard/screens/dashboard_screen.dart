@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
 
+import 'package:flutter/material.dart';
+import '../../../core/session.dart';
 import '../../../core/app_scope.dart';
-import '../../bulletin_board/screens/bulletin_board_screen.dart';
-import '../../shopping/screens/shopping_screen.dart';
+import '../../bulletin_board/presentation/screens/bulletin_board_screen.dart';
+import '../../shopping/presentation/screens/shopping_screen.dart';
 import '../../chores/screens/chores_screen.dart';
 import '../../expenses/screens/expenses_screen.dart';
 import '../../profile/screens/settings_screen.dart';
@@ -33,20 +34,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Icons.tune,
   ];
 
-  final List<Widget> _screens = const [
-    BulletinBoardScreen(),
-    ShoppingScreen(),
-    ChoresScreen(),
-    FinancesScreen(),
-    SettingsScreen(),
-  ];
-
-  // AuthGate shows the login screen once the logout finishes.
   Future<void> _logOut() => AppScope.services(context).auth.logOut();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final session = AppScope.session(context);
+
+    Widget body;
+
+    if (session.status != SessionStatus.ready ||
+        session.profile == null ||
+        session.household == null ||
+        session.userId == null) {
+      body = const Center(
+        child: CircularProgressIndicator(),
+      );
+    } else {
+      final profile = session.profile!;
+
+      final List<Widget> screens = [
+        BulletinBoardScreen(
+          householdId: profile.householdId!,
+          userId: session.userId!,
+          userName: profile.firstName,
+        ),
+        const ShoppingScreen(),
+        const ChoresScreen(),
+        const FinancesScreen(),
+        const SettingsScreen(),
+      ];
+
+      body = SafeArea(
+        child: screens[_selectedIndex],
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -59,9 +81,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: _screens[_selectedIndex],
-      ),
+      body: body,
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _selectedIndex,
         type: BottomNavigationBarType.fixed,
@@ -87,5 +107,3 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
-
-

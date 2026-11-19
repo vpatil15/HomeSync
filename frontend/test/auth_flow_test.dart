@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:homesync/features/bulletin_board/screens/bulletin_board_screen.dart';
+import 'package:homesync/features/bulletin_board/presentation/screens/bulletin_board_screen.dart';
 import 'package:homesync/features/household/screens/household_setup_screen.dart';
 
 import 'fakes/fake_backend.dart';

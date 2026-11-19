@@ -150,6 +150,127 @@ service cloud.firestore {
           || (isOwner(householdId) && resource.data.role != 'owner');
       }
 
+
+    // ---------- Bulletin Board Messages ----------
+
+match /bulletinMessages/{messageId} {
+
+  // Active household members can read messages.
+  allow read: if isMember(householdId);
+
+  // Active household members can create messages.
+  // The author ID must match the authenticated Firebase user.
+  allow create: if isMember(householdId)
+    && request.resource.data.keys().hasOnly([
+      'text',
+      'authorId',
+      'authorName',
+      'createdAt'
+    ])
+    && request.resource.data.keys().hasAll([
+      'text',
+      'authorId',
+      'authorName',
+      'createdAt'
+    ])
+    && request.resource.data.text is string
+    && request.resource.data.text.size() > 0
+    && request.resource.data.text.size() <= 2000
+    && request.resource.data.authorId == request.auth.uid
+    && request.resource.data.authorName is string
+    && request.resource.data.authorName.size() > 0
+    && request.resource.data.createdAt == request.time;
+
+  // Messages cannot be edited or deleted through this feature.
+  allow update, delete: if false;
+}
+
+// ---------- Bulletin Board Activities ----------
+
+match /activities/{activityId} {
+
+  // Active household members can read activities.
+  allow read: if isMember(householdId);
+
+  // Active household members can create activities.
+  allow create: if isMember(householdId)
+    && request.resource.data.keys().hasOnly([
+      'title',
+      'description',
+      'createdBy',
+      'creatorName',
+      'createdAt'
+    ])
+    && request.resource.data.keys().hasAll([
+      'title',
+      'description',
+      'createdBy',
+      'creatorName',
+      'createdAt'
+    ])
+    && request.resource.data.title is string
+    && request.resource.data.title.size() > 0
+    && request.resource.data.description is string
+    && request.resource.data.createdBy == request.auth.uid
+    && request.resource.data.creatorName is string
+    && request.resource.data.creatorName.size() > 0
+    && request.resource.data.createdAt == request.time;
+
+  // Activities cannot be edited or deleted through this feature.
+  allow update, delete: if false;
+}
+
+
+
+      // ---------- Shopping Items ----------
+
+      match /shoppingItems/{itemId} {
+
+        function validShoppingItem() {
+          let data = request.resource.data;
+
+          return data.name is string
+            && data.name.size() > 0
+            && data.subtitle is string
+            && data.price is number
+            && data.price >= 0
+            && data.cartCount is int
+            && data.cartCount >= 0
+            && data.iconCodePoint is int
+            && data.addedBy is string
+            && data.createdAt is timestamp;
+        }
+
+        // Active household members can view the shared shopping list.
+        allow read: if isMember(householdId);
+
+        // Members can add items they created.
+        allow create: if isMember(householdId)
+          && validShoppingItem()
+          && request.resource.data.addedBy == request.auth.uid
+          && request.resource.data.cartCount == 0
+          && request.resource.data.createdAt == request.time;
+
+        // Members can edit item details or update cart quantities.
+        allow update: if isMember(householdId)
+          && validShoppingItem()
+          && (
+            onlyChanges([
+              'name',
+              'subtitle',
+              'price',
+              'iconCodePoint'
+            ])
+            ||
+            onlyChanges(['cartCount'])
+          );
+
+        // Members can remove items from the shared list.
+        allow delete: if isMember(householdId);
+      }
+
+
+
       // ---------- Chores ----------
 
       match /chores/{choreId} {
