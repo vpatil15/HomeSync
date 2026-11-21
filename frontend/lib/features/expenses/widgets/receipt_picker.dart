@@ -1,82 +1,81 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 
-import '../../../shared/widgets/snack.dart';
+import '../../../shared/widgets/photo_picker.dart';
 
-/// Receipt photos are saved inside Firestore (free plan), where one document
-/// can hold about 1 MB. Photos are shrunk when picked, so they stay well
-/// under this size.
-const maxReceiptBytes = 900 * 1024;
+/// The most receipt photos one expense can have. Each photo is up to about
+/// 1 MB, and one save can send at most 10 MB to Firestore.
+const maxReceiptPhotos = 8;
 
-/// Asks whether to use the camera or the photo library, then returns the
-/// shrunk photo, or null if the person cancelled or something went wrong.
-Future<Uint8List?> pickReceiptPhoto(BuildContext context) async {
-  final source = await showModalBottomSheet<ImageSource>(
-    context: context,
-    builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+/// Takes or chooses receipt photos, asking for camera or photo permission
+/// first. [alreadyAdded] photos count towards [maxReceiptPhotos]. Returns an
+/// empty list if the person cancelled.
+Future<List<Uint8List>> pickReceiptPhotos(BuildContext context,
+    {int alreadyAdded = 0}) {
+  final left = maxReceiptPhotos - alreadyAdded;
+  return pickPhotos(context,
+      title: left == 1 ? 'Add 1 more receipt photo' : 'Add receipt photos',
+      max: left);
+}
+
+/// Shows receipt photos full screen; swipe to see the others.
+void showReceiptsFullScreen(BuildContext context, List<Uint8List> photos,
+        {int initialIndex = 0}) =>
+    showPhotoGallery(context, photos,
+        initialIndex: initialIndex, title: 'Receipt');
+
+/// A small square receipt photo with a remove button in the corner.
+/// While [photo] is null (still loading) it shows a spinner.
+class ReceiptThumbnail extends StatelessWidget {
+  const ReceiptThumbnail({
+    super.key,
+    required this.photo,
+    required this.onTap,
+    required this.onRemove,
+  });
+
+  final Uint8List? photo;
+  final VoidCallback? onTap;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = this.photo;
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Take photo'),
-            onTap: () => Navigator.of(context).pop(ImageSource.camera),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: photo == null
+                ? ColoredBox(
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
+                    child: const Center(
+                        child: SizedBox.square(
+                            dimension: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2))),
+                  )
+                : InkWell(
+                    onTap: onTap,
+                    child: Image.memory(photo, fit: BoxFit.cover),
+                  ),
           ),
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Choose from gallery'),
-            onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+          Positioned(
+            top: 2,
+            right: 2,
+            child: IconButton.filledTonal(
+              visualDensity: VisualDensity.compact,
+              iconSize: 16,
+              tooltip: 'Remove photo',
+              icon: const Icon(Icons.close),
+              onPressed: onRemove,
+            ),
           ),
         ],
       ),
-    ),
-  );
-  if (source == null || !context.mounted) return null;
-
-  try {
-    final file = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 1280,
-      maxHeight: 1280,
-      imageQuality: 60,
     );
-    if (file == null) return null;
-    final bytes = await file.readAsBytes();
-    if (bytes.length > maxReceiptBytes) {
-      if (context.mounted) {
-        showSnack(context, 'This photo is too large. Please try another one.');
-      }
-      return null;
-    }
-    return bytes;
-  } on PlatformException {
-    if (context.mounted) {
-      showSnack(
-          context,
-          source == ImageSource.camera
-              ? 'The camera is not available. Check camera access in '
-                  'Settings, or choose a photo from the gallery.'
-              : 'Could not open your photos. Check photo access in Settings.');
-    }
-    return null;
   }
-}
-
-/// Shows a receipt photo full screen, with pinch to zoom.
-void showReceiptFullScreen(BuildContext context, Uint8List photo) {
-  Navigator.of(context).push(MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: const Text('Receipt'),
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-      ),
-      body: Center(
-        child: InteractiveViewer(maxScale: 5, child: Image.memory(photo)),
-      ),
-    ),
-  ));
 }

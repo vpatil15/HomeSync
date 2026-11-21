@@ -8,33 +8,36 @@ import '../models/payment.dart';
 ///   households/{id}/expenses/{expenseId}
 ///   households/{id}/bills/{billId}
 ///   households/{id}/payments/{paymentId}
-///   households/{id}/receipts/{expenseId}   (the photo, stored separately so
-///                                           the expense list stays small)
+///   households/{id}/receipts/{receiptId}   (one document per receipt photo,
+///                                           stored separately so the expense
+///                                           list stays small)
 abstract class FinanceRepository {
   Stream<List<Expense>> watchExpenses(String householdId);
   Stream<List<Bill>> watchBills(String householdId);
   Stream<List<Payment>> watchPayments(String householdId);
 
-  /// Saves a new expense, with its receipt photo if there is one, and
+  /// Saves a new expense, with its receipt photos if there are any, and
   /// returns its id.
   Future<String> addExpense(
     String householdId,
     Expense expense, {
-    Uint8List? receiptJpeg,
+    List<Uint8List> receipts = const [],
   });
 
   Future<void> updateExpense(String householdId, Expense expense);
 
-  /// Deletes the expense and its receipt photo.
-  Future<void> deleteExpense(String householdId, String expenseId);
+  /// Deletes the expense and all its receipt photos.
+  Future<void> deleteExpense(String householdId, Expense expense);
 
-  /// The receipt photo for an expense, or null if there is none.
-  Stream<Uint8List?> watchReceipt(String householdId, String expenseId);
+  /// One receipt photo, or null if it was deleted.
+  Stream<Uint8List?> watchReceipt(String householdId, String receiptId);
 
-  Future<void> saveReceipt(
-      String householdId, String expenseId, Uint8List jpeg);
+  /// Adds more receipt photos to a saved expense.
+  Future<void> addReceipts(
+      String householdId, Expense expense, List<Uint8List> photos);
 
-  Future<void> deleteReceipt(String householdId, String expenseId);
+  Future<void> deleteReceipt(
+      String householdId, String expenseId, String receiptId);
 
   Future<String> addBill(String householdId, Bill bill);
 

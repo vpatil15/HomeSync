@@ -104,7 +104,8 @@ class _BillDetail extends StatelessWidget {
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
     final session = AppScope.session(context);
-    final shares = FinanceRules.splitEqually(bill.amountCents, bill.splitBetweenIds);
+    final shares =
+        FinanceRules.splitEqually(bill.amountCents, bill.splitBetweenIds);
     final color = billStatusColor(context, bill);
 
     return Scaffold(
@@ -167,8 +168,8 @@ class _BillDetail extends StatelessWidget {
                     ListTile(
                       leading: const Icon(Icons.check_circle_outline),
                       title: const Text('Last paid'),
-                      subtitle: Text(localizations
-                          .formatMediumDate(bill.lastPaidAt!)),
+                      subtitle: Text(
+                          localizations.formatMediumDate(bill.lastPaidAt!)),
                     ),
                   if (bill.notes.isNotEmpty)
                     ListTile(

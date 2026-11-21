@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'bulletin_board_repository.dart';
@@ -20,6 +22,16 @@ class FirebaseBulletinBoardRepository
         .collection('households')
         .doc(householdId)
         .collection('bulletinMessages');
+  }
+
+  // Photos attached to messages, one per message (same id as the message)
+  CollectionReference<Map<String, dynamic>> _photos(
+    String householdId,
+  ) {
+    return _firestore
+        .collection('households')
+        .doc(householdId)
+        .collection('bulletinPhotos');
   }
 
   // Household activity collection
@@ -58,12 +70,34 @@ Stream<List<BulletinMessage>> watchMessages(
     required String text,
     required String authorId,
     required String authorName,
+    Uint8List? photo,
   }) async {
-    await _messages(householdId).add({
-      'text': text,
-      'authorId': authorId,
-      'authorName': authorName,
-      'createdAt': FieldValue.serverTimestamp(),
+    final message = _messages(householdId).doc();
+
+    // The message and its photo are saved together, so nobody sees a
+    // message whose photo is missing.
+    final batch = _firestore.batch()
+      ..set(message, {
+        'text': text,
+        'authorId': authorId,
+        'authorName': authorName,
+        'hasPhoto': photo != null,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    if (photo != null) {
+      batch.set(_photos(householdId).doc(message.id), {'image': Blob(photo)});
+    }
+    await batch.commit();
+  }
+
+  @override
+  Stream<Uint8List?> watchMessagePhoto(
+    String householdId,
+    String messageId,
+  ) {
+    return _photos(householdId).doc(messageId).snapshots().map((doc) {
+      final image = doc.data()?['image'];
+      return image is Blob ? image.bytes : null;
     });
   }
 

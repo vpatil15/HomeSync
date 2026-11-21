@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../data/bulletin_board_repository.dart';
@@ -75,7 +77,7 @@ class _BulletinBoardScreenState
     super.dispose();
   }
 
-  Future<void> _sendMessage(String message) async {
+  Future<void> _sendMessage(String message, Uint8List? photo) async {
   debugPrint('HOUSEHOLD ID: ${widget.householdId}');
   debugPrint('USER ID: ${widget.userId}');
   debugPrint('USER NAME: ${widget.userName}');
@@ -86,6 +88,7 @@ class _BulletinBoardScreenState
     text: message,
     authorId: widget.userId,
     authorName: widget.userName,
+    photo: photo,
   );
 }
 
@@ -201,7 +204,12 @@ Widget build(BuildContext context) {
               const SizedBox(height: 12),
           itemBuilder: (context, index) {
             return MessageCard(
+              // New messages appear at the top, so the key keeps each
+              // card's photo with the right message.
+              key: ValueKey(messages[index].id),
               message: messages[index],
+              householdId: widget.householdId,
+              repository: widget.repository,
             );
           },
         );

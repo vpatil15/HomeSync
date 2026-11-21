@@ -58,6 +58,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           householdId: profile.householdId!,
           userId: session.userId!,
           userName: profile.firstName,
+          repository: AppScope.services(context).bulletinBoard,
         ),
         const ShoppingScreen(),
         const ChoresScreen(),

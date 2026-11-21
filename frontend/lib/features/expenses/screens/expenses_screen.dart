@@ -116,15 +116,16 @@ class _BalancesTab extends StatelessWidget {
         Row(
           children: [
             Expanded(
-                child: Text('Upcoming bills',
-                    style: theme.textTheme.titleMedium)),
+                child:
+                    Text('Upcoming bills', style: theme.textTheme.titleMedium)),
             TextButton(onPressed: onOpenBills, child: const Text('See all')),
           ],
         ),
         if (upcomingBills.isEmpty)
           const _HintCard(
             icon: Icons.event_repeat_outlined,
-            text: 'No bills yet. Add rent, Wi-Fi or utilities in the Bills tab.',
+            text:
+                'No bills yet. Add rent, Wi-Fi or utilities in the Bills tab.',
           )
         else
           for (final bill in upcomingBills) _BillTile(bill: bill),
@@ -294,8 +295,8 @@ class _ExpensesTabState extends State<_ExpensesTab> {
         : all.where((expense) => expense.category == _category).toList();
 
     final now = DateTime.now();
-    final thisMonth = all.where(
-        (e) => e.date.year == now.year && e.date.month == now.month);
+    final thisMonth =
+        all.where((e) => e.date.year == now.year && e.date.month == now.month);
     final monthTotal = thisMonth.fold(0, (sum, e) => sum + e.amountCents);
     final myMonthShare = thisMonth.fold(0, (sum, e) => sum + e.shareOf(me));
 
@@ -357,8 +358,7 @@ class _ExpensesTabState extends State<_ExpensesTab> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text('${shown.length} expenses',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall),
+                textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
           ),
       ],
     );
@@ -472,8 +472,8 @@ class _BillTile extends StatelessWidget {
     final color = billStatusColor(context, bill);
     final session = AppScope.session(context);
     final myShare = bill.splitBetweenIds.contains(session.currentMemberId)
-        ? FinanceRules.splitEqually(bill.amountCents, bill.splitBetweenIds)[
-            session.currentMemberId]!
+        ? FinanceRules.splitEqually(
+            bill.amountCents, bill.splitBetweenIds)[session.currentMemberId]!
         : 0;
 
     return Opacity(

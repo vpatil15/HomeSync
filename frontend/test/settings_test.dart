@@ -37,7 +37,13 @@ void main() {
     await tester.tap(find.text('Members'));
     await tester.pumpAndSettle();
     expect(find.text('sam@example.com'), findsOneWidget);
-    expect(find.text('Invited'), findsNWidgets(2));
+    expect(find.text('Invited · sending email...'), findsNWidgets(2));
+
+    // Resending asks the server to email Sam again.
+    await tester.tap(find.byTooltip('Resend invite').last);
+    await tester.pumpAndSettle();
+    expect(setup.backend.resentInvites, ['sam@example.com']);
+    expect(find.text('Invite sent again to sam@example.com'), findsOneWidget);
   });
 
   testWidgets('owner can cancel an invitation', (tester) async {

@@ -69,7 +69,8 @@ int myPartCents(Expense expense, String me) {
 
 String billStatusLabel(BuildContext context, Bill bill) {
   if (bill.isPaid) return 'Paid';
-  if (bill.isOverdue) return 'Overdue · was due ${friendlyDate(context, bill.dueDate)}';
+  if (bill.isOverdue)
+    return 'Overdue · was due ${friendlyDate(context, bill.dueDate)}';
   return 'Due ${friendlyDate(context, bill.dueDate)}';
 }
 

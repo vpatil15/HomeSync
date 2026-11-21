@@ -19,10 +19,12 @@ First-time setup is in [../docs/FIREBASE_SETUP.md](../docs/FIREBASE_SETUP.md).
 | `households/{id}` | Household name, `ownerId`, address | Active members |
 | `households/{id}/members/{email}` | Name, email, `status` (`invited` / `active`), `role` (`owner` / `member`), `uid` | Active members; the invited person can read and accept their own |
 | `households/{id}/chores/{choreId}` | Title, due date, repeat, difficulty, collaborators, approver, status | Active members |
-| `households/{id}/expenses/{expenseId}` | Title, `amountCents`, `paidById`, `shares` (each person's part), category, date, `hasReceipt` | Active members |
+| `households/{id}/expenses/{expenseId}` | Title, `amountCents`, `paidById`, `shares` (each person's part), category, date, `receiptIds` (its receipt photos) | Active members |
 | `households/{id}/bills/{billId}` | Name, `amountCents`, due date, repeat, `splitBetweenIds`, `isPaid` | Active members |
 | `households/{id}/payments/{paymentId}` | `fromId` paid `toId` an `amountCents` (settle up) | Active members read; only the two people involved add or delete |
-| `households/{id}/receipts/{expenseId}` | The receipt photo (`image`, under 1 MB) | Active members |
+| `households/{id}/receipts/{receiptId}` | One receipt photo (`image`, under 1 MB); an expense can have up to 8 | Active members |
+| `households/{id}/memberPhotos/{uid}` | A member's profile picture (`image`, under 1 MB) | Active members read; only that person writes |
+| `households/{id}/bulletinPhotos/{messageId}` | The photo attached to a Bulletin Board message (`image`, under 1 MB) | Active members read; the message's author creates it |
 
 Members are stored by **email** because people are invited by email before
 they have an account. Chores, expenses and bills refer to members by the
@@ -74,3 +76,8 @@ addresses are not verified yet. Someone could sign up with a roommate's
 email before the roommate does and accept their invitation. Adding email
 verification (and requiring `request.auth.token.email_verified` in the
 rules) closes this gap.
+
+## Cloud Functions
+
+Invitation emails are sent by Cloud Functions in `functions/`. See
+[functions/README.md](functions/README.md) for setup (needs the Blaze plan).

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -6,9 +8,20 @@ import 'user_repository.dart';
 
 class FirestoreUserRepository implements UserRepository {
   FirestoreUserRepository({FirebaseFirestore? firestore})
-      : _users = (firestore ?? FirebaseFirestore.instance).collection('users');
+      : _firestore = firestore ?? FirebaseFirestore.instance;
 
-  final CollectionReference<Map<String, dynamic>> _users;
+  final FirebaseFirestore _firestore;
+
+  CollectionReference<Map<String, dynamic>> get _users =>
+      _firestore.collection('users');
+
+  DocumentReference<Map<String, dynamic>> _photo(
+          String householdId, String uid) =>
+      _firestore
+          .collection('households')
+          .doc(householdId)
+          .collection('memberPhotos')
+          .doc(uid);
 
   @override
   Stream<UserProfile?> watchProfile(String uid) {
@@ -35,6 +48,26 @@ class FirestoreUserRepository implements UserRepository {
   @override
   Future<void> clearHousehold(String uid) {
     return _users.doc(uid).update({'householdId': null});
+  }
+
+  // ---------- Profile picture ----------
+
+  @override
+  Stream<Uint8List?> watchPhoto(String householdId, String uid) {
+    return _photo(householdId, uid).snapshots().map((doc) {
+      final image = doc.data()?['image'];
+      return image is Blob ? image.bytes : null;
+    });
+  }
+
+  @override
+  Future<void> savePhoto(String householdId, String uid, Uint8List jpeg) {
+    return _photo(householdId, uid).set({'image': Blob(jpeg)});
+  }
+
+  @override
+  Future<void> deletePhoto(String householdId, String uid) {
+    return _photo(householdId, uid).delete();
   }
 
   static Map<String, dynamic> _toMap(UserProfile profile) {

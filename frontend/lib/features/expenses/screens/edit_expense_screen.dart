@@ -45,7 +45,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   late SplitType _splitType = _existing?.splitType ?? SplitType.equal;
   late ExpenseCategory _category =
       _existing?.category ?? ExpenseCategory.groceries;
-  Uint8List? _receipt;
+  final List<Uint8List> _receipts = [];
   bool _showSplitError = false;
   bool _saving = false;
 
@@ -57,7 +57,8 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     final existing = _existing;
     if (existing != null && existing.splitType == SplitType.custom) {
       existing.shares.forEach((id, cents) {
-        _shareControllers[id] = TextEditingController(text: centsToInput(cents));
+        _shareControllers[id] =
+            TextEditingController(text: centsToInput(cents));
       });
     }
   }
@@ -105,9 +106,10 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     });
   }
 
-  Future<void> _addReceipt() async {
-    final photo = await pickReceiptPhoto(context);
-    if (photo != null && mounted) setState(() => _receipt = photo);
+  Future<void> _addReceipts() async {
+    final photos =
+        await pickReceiptPhotos(context, alreadyAdded: _receipts.length);
+    if (photos.isNotEmpty && mounted) setState(() => _receipts.addAll(photos));
   }
 
   Future<void> _save() async {
@@ -135,11 +137,10 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
       );
       final existing = _existing;
       if (existing == null) {
-        await repository.addExpense(householdId, expense,
-            receiptJpeg: _receipt);
+        await repository.addExpense(householdId, expense, receipts: _receipts);
       } else {
-        await repository.updateExpense(householdId,
-            expense.copyWith(id: existing.id, hasReceipt: existing.hasReceipt));
+        await repository.updateExpense(
+            householdId, expense.copyWith(id: existing.id));
       }
       if (!mounted) return;
       Navigator.of(context).pop();
@@ -393,33 +394,42 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
   }
 
   Widget _receiptSection() {
-    final receipt = _receipt;
-    if (receipt == null) {
-      return OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-        icon: const Icon(Icons.add_a_photo_outlined),
-        label: const Text('Add receipt photo (optional)'),
-        onPressed: _addReceipt,
-      );
-    }
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () => showReceiptFullScreen(context, receipt),
-            child: Image.memory(receipt,
-                width: 88, height: 88, fit: BoxFit.cover),
+    final addButton = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      icon: const Icon(Icons.add_a_photo_outlined),
+      label: Text(_receipts.isEmpty
+          ? 'Add receipt photos (optional)'
+          : 'Add more photos'),
+      onPressed: _addReceipts,
+    );
+    if (_receipts.isEmpty) return addButton;
+
+    final count = _receipts.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(count == 1 ? '1 receipt photo' : '$count receipt photos',
+            style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 96,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: count,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) => ReceiptThumbnail(
+              photo: _receipts[index],
+              onTap: () => showReceiptsFullScreen(context, _receipts,
+                  initialIndex: index),
+              onRemove: () => setState(() => _receipts.removeAt(index)),
+            ),
           ),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('Receipt photo added')),
-          IconButton(
-            tooltip: 'Remove photo',
-            icon: const Icon(Icons.close),
-            onPressed: () => setState(() => _receipt = null),
-          ),
+        ),
+        if (count < maxReceiptPhotos) ...[
+          const SizedBox(height: 8),
+          addButton,
         ],
-      ),
+      ],
     );
   }
 }

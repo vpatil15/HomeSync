@@ -1,4 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Taking photos for receipts, profile pictures and messages -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Choosing photos from the gallery (Android 13 and newer) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <!-- Choosing photos from the gallery (Android 12 and older) -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
     <application
         android:label="homesync"
         android:name="${applicationName}"

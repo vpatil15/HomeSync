@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../models/bulletin_message.dart';
 import '../models/bulletin_activity.dart';
 
@@ -13,7 +15,14 @@ abstract class BulletinBoardRepository {
     required String text,
     required String authorId,
     required String authorName,
+    Uint8List? photo,
   });
+
+  /// The photo attached to a message, or null if there is none.
+  Stream<Uint8List?> watchMessagePhoto(
+    String householdId,
+    String messageId,
+  );
 
   // Activities
 

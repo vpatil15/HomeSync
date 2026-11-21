@@ -12,7 +12,10 @@ rules_version = '2';
 //   households/{householdId}/expenses/{id}       shared costs and who owes what
 //   households/{householdId}/bills/{id}          rent, utilities and other due costs
 //   households/{householdId}/payments/{id}       settle-up records
-//   households/{householdId}/receipts/{expenseId} receipt photo for an expense
+//   households/{householdId}/receipts/{receiptId} one receipt photo (an expense can have several)
+//   households/{householdId}/memberPhotos/{uid}  a member's profile picture
+//   households/{householdId}/bulletinMessages/{id} Bulletin Board messages
+//   households/{householdId}/bulletinPhotos/{messageId} photo attached to a message
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -139,7 +142,13 @@ service cloud.firestore {
             && incoming().uid == request.auth.uid
             && onlyChanges(['status', 'uid', 'name', 'joinedAt']))
           // Changing my own display name.
-          || (isMember(householdId) && isMe() && onlyChanges(['name']));
+          || (isMember(householdId) && isMe() && onlyChanges(['name']))
+          // Asking for the invitation email to be sent again. A Cloud
+          // Function sends it and records inviteEmailStatus.
+          || (isMember(householdId)
+            && resource.data.status == 'invited'
+            && onlyChanges(['resendRequestedAt'])
+            && incoming().resendRequestedAt == request.time);
 
         allow delete: if
           // Leaving, or declining my invitation. The owner cannot leave.
@@ -165,6 +174,7 @@ match /bulletinMessages/{messageId} {
       'text',
       'authorId',
       'authorName',
+      'hasPhoto',
       'createdAt'
     ])
     && request.resource.data.keys().hasAll([
@@ -173,8 +183,11 @@ match /bulletinMessages/{messageId} {
       'authorName',
       'createdAt'
     ])
+    && request.resource.data.get('hasPhoto', false) is bool
     && request.resource.data.text is string
-    && request.resource.data.text.size() > 0
+    // A message can be only a photo, so the text may be empty then.
+    && (request.resource.data.text.size() > 0
+      || request.resource.data.get('hasPhoto', false) == true)
     && request.resource.data.text.size() <= 2000
     && request.resource.data.authorId == request.auth.uid
     && request.resource.data.authorName is string
@@ -183,6 +196,41 @@ match /bulletinMessages/{messageId} {
 
   // Messages cannot be edited or deleted through this feature.
   allow update, delete: if false;
+}
+
+// ---------- Bulletin Board Photos ----------
+// One photo per message (same id as the message), saved together with the
+// message by its author. Stored in Firestore because Cloud Storage needs a
+// paid plan.
+
+match /bulletinPhotos/{messageId} {
+  function messagePath() {
+    return /databases/$(database)/documents/households/$(householdId)/bulletinMessages/$(messageId);
+  }
+
+  allow read: if isMember(householdId);
+
+  allow create: if isMember(householdId)
+    && request.resource.data.image is bytes
+    && request.resource.data.image.size() < 950000
+    && getAfter(messagePath()).data.authorId == request.auth.uid
+    && getAfter(messagePath()).data.hasPhoto == true;
+
+  allow update, delete: if false;
+}
+
+// ---------- Profile Pictures ----------
+// Everyone in the household can see them; only you can change your own.
+
+match /memberPhotos/{uid} {
+  allow read: if isMember(householdId);
+
+  allow create, update: if isMember(householdId)
+    && uid == request.auth.uid
+    && request.resource.data.image is bytes
+    && request.resource.data.image.size() < 950000;
+
+  allow delete: if isMember(householdId) && uid == request.auth.uid;
 }
 
 // ---------- Bulletin Board Activities ----------
@@ -365,7 +413,8 @@ match /activities/{activityId} {
           && myEmail() in [resource.data.fromId, resource.data.toId];
       }
 
-      // Receipt photos, one per expense (same id as the expense). They are
+      // Receipt photos, one document per photo; the expense lists their ids
+      // in receiptIds. (Older expenses used the expense's own id.) They are
       // stored in Firestore because Cloud Storage needs a paid plan.
       match /receipts/{expenseId} {
         allow read, delete: if isMember(householdId);

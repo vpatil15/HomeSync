@@ -101,6 +101,17 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
   }
 
   @override
+  Future<void> resendInvite({
+    required String householdId,
+    required String memberId,
+  }) {
+    // The Cloud Function notices this change and emails the person again.
+    return _members(householdId)
+        .doc(memberId)
+        .update({'resendRequestedAt': FieldValue.serverTimestamp()});
+  }
+
+  @override
   Future<void> removeMember({
     required String householdId,
     required String memberId,
@@ -194,6 +205,9 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
           MemberStatus.invited,
       role: MemberRole.values.asNameMap()[data['role']] ?? MemberRole.member,
       uid: data['uid'] as String?,
+      inviteEmail:
+          InviteEmailStatus.values.asNameMap()[data['inviteEmailStatus']] ??
+              InviteEmailStatus.sending,
     );
   }
 }
