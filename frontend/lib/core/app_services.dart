@@ -1,5 +1,7 @@
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/firebase_auth_repository.dart';
+import '../features/bulletin_board/data/bulletin_board_repository.dart';
+import '../features/bulletin_board/data/firebase_bulletin_board_repository.dart';
 import '../features/chores/data/chore_repository.dart';
 import '../features/chores/data/firestore_chore_repository.dart';
 import '../features/expenses/data/finance_repository.dart';
@@ -21,6 +23,7 @@ class AppServices {
     required this.chores,
     required this.finances,
     required this.shopping,
+    required this.bulletinBoard,
   });
 
   factory AppServices.firebase() {
@@ -31,6 +34,7 @@ class AppServices {
       chores: FirestoreChoreRepository(),
       finances: FirestoreFinanceRepository(),
       shopping: FirebaseShoppingRepository(),
+      bulletinBoard: FirebaseBulletinBoardRepository(),
     );
   }
 
@@ -40,4 +44,5 @@ class AppServices {
   final ChoreRepository chores;
   final FinanceRepository finances;
   final ShoppingRepository shopping;
+  final BulletinBoardRepository bulletinBoard;
 }

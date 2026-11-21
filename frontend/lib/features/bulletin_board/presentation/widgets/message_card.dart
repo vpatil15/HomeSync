@@ -1,13 +1,22 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/photo_picker.dart';
+import '../../../profile/widgets/member_avatar.dart';
+import '../../data/bulletin_board_repository.dart';
 import '../../models/bulletin_message.dart';
 
 class MessageCard extends StatelessWidget {
   final BulletinMessage message;
+  final String householdId;
+  final BulletinBoardRepository repository;
 
   const MessageCard({
     super.key,
     required this.message,
+    required this.householdId,
+    required this.repository,
   });
 
   @override
@@ -28,11 +37,13 @@ class MessageCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
+              MemberAvatar(
+                householdId: householdId,
+                uid: message.authorId,
                 radius: 19,
                 backgroundColor:
                     theme.colorScheme.surfaceContainerHighest,
-                child: Icon(
+                fallback: Icon(
                   Icons.person_outline,
                   color: theme.colorScheme.primary,
                 ),
@@ -55,11 +66,22 @@ class MessageCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            message.text,
-            style: theme.textTheme.bodyLarge,
-          ),
+          if (message.text.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              message.text,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ],
+          if (message.hasPhoto) ...[
+            const SizedBox(height: 12),
+            _MessagePhoto(
+              stream: repository.watchMessagePhoto(
+                householdId,
+                message.id,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -81,5 +103,61 @@ class MessageCard extends StatelessWidget {
     }
 
     return '${date.month}/${date.day}/${date.year}';
+  }
+}
+
+// The photo attached to a message. Tap it to see it full screen.
+class _MessagePhoto extends StatefulWidget {
+  final Stream<Uint8List?> stream;
+
+  const _MessagePhoto({required this.stream});
+
+  @override
+  State<_MessagePhoto> createState() => _MessagePhotoState();
+}
+
+class _MessagePhotoState extends State<_MessagePhoto> {
+  // Kept so rebuilding the list doesn't download the photo again.
+  late final Stream<Uint8List?> _stream = widget.stream;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return StreamBuilder<Uint8List?>(
+      stream: _stream,
+      builder: (context, snapshot) {
+        final photo = snapshot.data;
+
+        if (photo == null) {
+          return Container(
+            height: 180,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: snapshot.connectionState == ConnectionState.waiting
+                ? const CircularProgressIndicator()
+                : const Icon(Icons.broken_image_outlined),
+          );
+        }
+
+        return GestureDetector(
+          onTap: () => showPhotoFullScreen(context, photo),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
+              child: Image.memory(
+                photo,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

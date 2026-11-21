@@ -1,1 +1,9 @@
 .DS_Store
+
+# Firebase emulator logs
+*-debug.log
+
+# Cloud Functions packages and local secrets
+backend/functions/node_modules/
+backend/functions/.secret.local
+backend/functions/.env.local

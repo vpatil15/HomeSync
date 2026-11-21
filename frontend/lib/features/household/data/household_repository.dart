@@ -38,6 +38,12 @@ abstract class HouseholdRepository {
     required UserProfile invitedBy,
   });
 
+  /// Emails the invitation to an invited person again.
+  Future<void> resendInvite({
+    required String householdId,
+    required String memberId,
+  });
+
   /// Removes a member, or cancels an invitation.
   Future<void> removeMember({
     required String householdId,

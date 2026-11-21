@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:homesync/core/app_services.dart';
+import 'package:homesync/features/bulletin_board/data/bulletin_board_repository.dart';
+import 'package:homesync/features/bulletin_board/models/bulletin_activity.dart';
+import 'package:homesync/features/bulletin_board/models/bulletin_message.dart';
 import 'package:homesync/features/auth/data/auth_repository.dart';
 import 'package:homesync/features/chores/data/chore_repository.dart';
 import 'package:homesync/features/chores/models/chore.dart';
@@ -14,6 +17,8 @@ import 'package:homesync/features/household/models/household.dart';
 import 'package:homesync/features/household/models/household_member.dart';
 import 'package:homesync/features/profile/data/user_repository.dart';
 import 'package:homesync/features/profile/models/user_profile.dart';
+import 'package:homesync/features/shopping/data/shopping_repository.dart';
+import 'package:homesync/features/shopping/models/shopping_item.dart';
 import 'package:homesync/shared/utils/email.dart';
 
 /// An in-memory stand-in for Firebase, so tests run fast and offline.
@@ -34,6 +39,12 @@ class FakeBackend {
   final Map<String, Map<String, Payment>> payments = {};
   final Map<String, Map<String, Uint8List>> receipts = {};
 
+  /// Invitations someone asked to email again.
+  final List<String> resentInvites = [];
+
+  /// Profile pictures, keyed by "householdId/uid".
+  final Map<String, Uint8List> memberPhotos = {};
+
   /// Extra details stored with invitations: (householdName, invitedByName).
   final Map<String, (String, String)> inviteDetails = {};
 
@@ -43,6 +54,8 @@ class FakeBackend {
     households: _FakeHouseholds(this),
     chores: _FakeChores(this),
     finances: _FakeFinances(this),
+    shopping: _FakeShopping(),
+    bulletinBoard: _FakeBulletinBoard(),
   );
 
   String newId(String prefix) => '$prefix${_nextId++}';
@@ -201,6 +214,22 @@ class _FakeUsers implements UserRepository {
     _db.users[uid] = _db.users[uid]!.copyWith(clearHousehold: true);
     _db._changed();
   }
+
+  @override
+  Stream<Uint8List?> watchPhoto(String householdId, String uid) =>
+      _db._watch(() => _db.memberPhotos['$householdId/$uid']);
+
+  @override
+  Future<void> savePhoto(String householdId, String uid, Uint8List jpeg) async {
+    _db.memberPhotos['$householdId/$uid'] = jpeg;
+    _db._changed();
+  }
+
+  @override
+  Future<void> deletePhoto(String householdId, String uid) async {
+    _db.memberPhotos.remove('$householdId/$uid');
+    _db._changed();
+  }
 }
 
 class _FakeHouseholds implements HouseholdRepository {
@@ -253,6 +282,14 @@ class _FakeHouseholds implements HouseholdRepository {
     _db.inviteDetails['${household.id}/$id'] =
         (household.name, invitedBy.fullName);
     _db._changed();
+  }
+
+  @override
+  Future<void> resendInvite({
+    required String householdId,
+    required String memberId,
+  }) async {
+    _db.resentInvites.add(memberId);
   }
 
   @override
@@ -372,47 +409,65 @@ class _FakeFinances implements FinanceRepository {
   Future<String> addExpense(
     String householdId,
     Expense expense, {
-    Uint8List? receiptJpeg,
+    List<Uint8List> receipts = const [],
   }) async {
     final id = _db.newId('expense');
+    final receiptIds = <String>[];
+    for (final photo in receipts) {
+      final receiptId = _db.newId('receipt');
+      _db.receipts[householdId]![receiptId] = photo;
+      receiptIds.add(receiptId);
+    }
     _db.expenses[householdId]![id] =
-        expense.copyWith(id: id, hasReceipt: receiptJpeg != null);
-    if (receiptJpeg != null) _db.receipts[householdId]![id] = receiptJpeg;
+        expense.copyWith(id: id, receiptIds: receiptIds);
     _db._changed();
     return id;
   }
 
   @override
   Future<void> updateExpense(String householdId, Expense expense) async {
-    _db.expenses[householdId]![expense.id] = expense;
+    // Like Firestore, editing an expense keeps its receipt photos.
+    final saved = _db.expenses[householdId]![expense.id]!;
+    _db.expenses[householdId]![expense.id] =
+        expense.copyWith(receiptIds: saved.receiptIds);
     _db._changed();
   }
 
   @override
-  Future<void> deleteExpense(String householdId, String expenseId) async {
-    _db.expenses[householdId]!.remove(expenseId);
-    _db.receipts[householdId]!.remove(expenseId);
+  Future<void> deleteExpense(String householdId, Expense expense) async {
+    _db.expenses[householdId]!.remove(expense.id);
+    for (final receiptId in expense.receiptIds) {
+      _db.receipts[householdId]!.remove(receiptId);
+    }
     _db._changed();
   }
 
   @override
-  Stream<Uint8List?> watchReceipt(String householdId, String expenseId) =>
-      _db._watch(() => _db.receipts[householdId]?[expenseId]);
+  Stream<Uint8List?> watchReceipt(String householdId, String receiptId) =>
+      _db._watch(() => _db.receipts[householdId]?[receiptId]);
 
   @override
-  Future<void> saveReceipt(
-      String householdId, String expenseId, Uint8List jpeg) async {
-    _db.receipts[householdId]![expenseId] = jpeg;
-    final expense = _db.expenses[householdId]![expenseId]!;
-    _db.expenses[householdId]![expenseId] = expense.copyWith(hasReceipt: true);
+  Future<void> addReceipts(
+      String householdId, Expense expense, List<Uint8List> photos) async {
+    final ids = <String>[];
+    for (final photo in photos) {
+      final id = _db.newId('receipt');
+      _db.receipts[householdId]![id] = photo;
+      ids.add(id);
+    }
+    final saved = _db.expenses[householdId]![expense.id]!;
+    _db.expenses[householdId]![expense.id] =
+        saved.copyWith(receiptIds: [...saved.receiptIds, ...ids]);
     _db._changed();
   }
 
   @override
-  Future<void> deleteReceipt(String householdId, String expenseId) async {
-    _db.receipts[householdId]!.remove(expenseId);
-    final expense = _db.expenses[householdId]![expenseId]!;
-    _db.expenses[householdId]![expenseId] = expense.copyWith(hasReceipt: false);
+  Future<void> deleteReceipt(
+      String householdId, String expenseId, String receiptId) async {
+    _db.receipts[householdId]!.remove(receiptId);
+    final saved = _db.expenses[householdId]![expenseId]!;
+    _db.expenses[householdId]![expenseId] = saved.copyWith(
+        receiptIds: saved.receiptIds.where((id) => id != receiptId).toList());
     _db._changed();
   }
 
@@ -457,4 +512,77 @@ class _FakeFinances implements FinanceRepository {
     _db.payments[householdId]!.remove(paymentId);
     _db._changed();
   }
+}
+
+/// The shopping list isn't covered by these tests yet, so it stays empty.
+class _FakeShopping implements ShoppingRepository {
+  @override
+  Stream<List<ShoppingItem>> watchShoppingItems(String householdId) =>
+      Stream.value(const []);
+
+  @override
+  Future<void> addShoppingItem({
+    required String householdId,
+    required String name,
+    required String subtitle,
+    required double price,
+    required int iconCodePoint,
+    required String addedBy,
+  }) async {}
+
+  @override
+  Future<void> updateShoppingItem({
+    required String householdId,
+    required String itemId,
+    required String name,
+    required String subtitle,
+    required double price,
+    required int iconCodePoint,
+  }) async {}
+
+  @override
+  Future<void> updateCartCount({
+    required String householdId,
+    required String itemId,
+    required int cartCount,
+  }) async {}
+
+  @override
+  Future<void> deleteShoppingItem({
+    required String householdId,
+    required String itemId,
+  }) async {}
+}
+
+/// The Bulletin Board isn't covered by these tests yet, so it stays empty.
+class _FakeBulletinBoard implements BulletinBoardRepository {
+  @override
+  Stream<List<BulletinMessage>> watchMessages(String householdId) =>
+      Stream.value(const []);
+
+  @override
+  Future<void> sendMessage({
+    required String householdId,
+    required String text,
+    required String authorId,
+    required String authorName,
+    Uint8List? photo,
+  }) async {}
+
+  @override
+  Stream<Uint8List?> watchMessagePhoto(String householdId, String messageId) =>
+      Stream.value(null);
+
+  @override
+  Stream<List<BulletinActivity>> watchActivities(String householdId) =>
+      Stream.value(const []);
+
+  @override
+  Future<void> createActivity({
+    required String householdId,
+    required String title,
+    required String description,
+    required String createdBy,
+    required String creatorName,
+  }) async {}
 }

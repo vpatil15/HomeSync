@@ -9,6 +9,7 @@ import '../../household/screens/household_details_screen.dart';
 import '../../household/screens/members_screen.dart';
 import '../../household/widgets/invite_member_dialog.dart';
 import '../models/user_profile.dart';
+import '../widgets/member_avatar.dart';
 import 'edit_profile_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -145,7 +146,12 @@ class SettingsScreen extends StatelessWidget {
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            leading: CircleAvatar(radius: 26, child: Text(profile.initials)),
+            leading: MemberAvatar(
+              householdId: household.id,
+              uid: profile.uid,
+              radius: 26,
+              fallback: Text(profile.initials),
+            ),
             title: Text(profile.fullName),
             subtitle: Text(profile.email),
             trailing: const Icon(Icons.edit_outlined),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homesync/features/expenses/models/bill.dart';
@@ -175,7 +177,7 @@ void main() {
 
     await tester.tap(find.text('Paper towels'));
     await tester.pumpAndSettle();
-    expect(find.text('Add receipt photo'), findsOneWidget);
+    expect(find.text('Add receipt photos'), findsOneWidget);
     await tester.tap(find.byTooltip('Delete'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
@@ -183,5 +185,45 @@ void main() {
 
     expect(setup.backend.expenses[setup.householdId], isEmpty);
     expect(find.textContaining('No expenses yet'), findsOneWidget);
+  });
+  testWidgets('an expense keeps several receipt photos; remove one',
+      (tester) async {
+    final setup = householdWithAda();
+    // A tiny valid PNG, so the photos can be drawn in the test.
+    final photo = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+    setup.backend.receipts[setup.householdId]!
+      ..['r1'] = photo
+      ..['r2'] = photo;
+    setup.backend.expenses[setup.householdId]!['e1'] = Expense(
+      id: 'e1',
+      title: 'Weekly shop',
+      amountCents: 2000,
+      paidById: 'ada@example.com',
+      shares: const {'ada@example.com': 1000, 'alex@example.com': 1000},
+      splitType: SplitType.equal,
+      category: ExpenseCategory.groceries,
+      date: DateTime.now(),
+      receiptIds: const ['r1', 'r2'],
+    );
+    await pumpApp(tester, setup.backend);
+    await openTab(tester, 'Finances');
+    await tester.tap(find.text('Expenses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly shop'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Receipts (2)'), findsOneWidget);
+    expect(find.byTooltip('Remove photo'), findsNWidgets(2));
+
+    await tester.tap(find.byTooltip('Remove photo').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Receipt'), findsOneWidget);
+    expect(setup.backend.expenses[setup.householdId]!['e1']!.receiptIds,
+        ['r2']);
+    expect(setup.backend.receipts[setup.householdId]!.keys, ['r2']);
   });
 }

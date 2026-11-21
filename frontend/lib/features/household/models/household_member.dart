@@ -8,6 +8,10 @@ enum MemberStatus {
 
 enum MemberRole { owner, member }
 
+/// Whether the invitation email reached the invited person. A Cloud Function
+/// sends it and saves the result (see backend/functions).
+enum InviteEmailStatus { sending, sent, failed }
+
 /// A person in a household. Members are identified by their normalized email,
 /// because that is how people are invited before they have an account.
 class HouseholdMember {
@@ -17,6 +21,7 @@ class HouseholdMember {
     required this.status,
     required this.role,
     this.uid,
+    this.inviteEmail = InviteEmailStatus.sending,
   });
 
   final String email;
@@ -26,6 +31,9 @@ class HouseholdMember {
 
   /// Set once the person has joined with their account.
   final String? uid;
+
+  /// Only meaningful while the person is invited.
+  final InviteEmailStatus inviteEmail;
 
   /// The id used in chores (collaborators and approver).
   String get id => email;

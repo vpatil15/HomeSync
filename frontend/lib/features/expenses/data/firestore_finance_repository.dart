@@ -41,16 +41,18 @@ class FirestoreFinanceRepository implements FinanceRepository {
   Future<String> addExpense(
     String householdId,
     Expense expense, {
-    Uint8List? receiptJpeg,
+    List<Uint8List> receipts = const [],
   }) async {
     final doc = _expenses(householdId).doc();
+    final photos = [for (final _ in receipts) _receipts(householdId).doc()];
     final batch = _db.batch()
       ..set(doc, {
-        ..._expenseToMap(expense.copyWith(hasReceipt: receiptJpeg != null)),
+        ..._expenseToMap(
+            expense.copyWith(receiptIds: [for (final p in photos) p.id])),
         'createdAt': FieldValue.serverTimestamp(),
       });
-    if (receiptJpeg != null) {
-      batch.set(_receipts(householdId).doc(doc.id), _receiptToMap(receiptJpeg));
+    for (var i = 0; i < photos.length; i++) {
+      batch.set(photos[i], _receiptToMap(receipts[i]));
     }
     await batch.commit();
     return doc.id;
@@ -58,44 +60,57 @@ class FirestoreFinanceRepository implements FinanceRepository {
 
   @override
   Future<void> updateExpense(String householdId, Expense expense) {
+    // Receipt photos are added and removed on their own (see below), so an
+    // edit never overwrites a photo someone else just added.
     return _expenses(householdId)
         .doc(expense.id)
-        .update(_expenseToMap(expense));
+        .update(_expenseToMap(expense)..remove('receiptIds'));
   }
 
   @override
-  Future<void> deleteExpense(String householdId, String expenseId) {
-    return (_db.batch()
-          ..delete(_expenses(householdId).doc(expenseId))
-          ..delete(_receipts(householdId).doc(expenseId)))
-        .commit();
+  Future<void> deleteExpense(String householdId, Expense expense) {
+    final batch = _db.batch()..delete(_expenses(householdId).doc(expense.id));
+    for (final receiptId in expense.receiptIds) {
+      batch.delete(_receipts(householdId).doc(receiptId));
+    }
+    return batch.commit();
   }
 
   // ---------- Receipts ----------
 
   @override
-  Stream<Uint8List?> watchReceipt(String householdId, String expenseId) {
-    return _receipts(householdId).doc(expenseId).snapshots().map((doc) {
+  Stream<Uint8List?> watchReceipt(String householdId, String receiptId) {
+    return _receipts(householdId).doc(receiptId).snapshots().map((doc) {
       final image = doc.data()?['image'];
       return image is Blob ? image.bytes : null;
     });
   }
 
   @override
-  Future<void> saveReceipt(
-      String householdId, String expenseId, Uint8List jpeg) {
-    return (_db.batch()
-          ..set(_receipts(householdId).doc(expenseId), _receiptToMap(jpeg))
-          ..update(_expenses(householdId).doc(expenseId), {'hasReceipt': true}))
-        .commit();
+  Future<void> addReceipts(
+      String householdId, Expense expense, List<Uint8List> photos) {
+    final docs = [for (final _ in photos) _receipts(householdId).doc()];
+    final batch = _db.batch();
+    for (var i = 0; i < docs.length; i++) {
+      batch.set(docs[i], _receiptToMap(photos[i]));
+    }
+    // The current ids are included so an older expense, saved before
+    // receiptIds existed, keeps its one photo.
+    batch.update(_expenses(householdId).doc(expense.id), {
+      'receiptIds': FieldValue.arrayUnion(
+          [...expense.receiptIds, for (final d in docs) d.id]),
+    });
+    return batch.commit();
   }
 
   @override
-  Future<void> deleteReceipt(String householdId, String expenseId) {
+  Future<void> deleteReceipt(
+      String householdId, String expenseId, String receiptId) {
     return (_db.batch()
-          ..delete(_receipts(householdId).doc(expenseId))
-          ..update(
-              _expenses(householdId).doc(expenseId), {'hasReceipt': false}))
+          ..delete(_receipts(householdId).doc(receiptId))
+          ..update(_expenses(householdId).doc(expenseId), {
+            'receiptIds': FieldValue.arrayRemove([receiptId]),
+          }))
         .commit();
   }
 
@@ -129,8 +144,8 @@ class FirestoreFinanceRepository implements FinanceRepository {
   @override
   Future<void> payBill(String householdId, Bill updatedBill, Expense expense) {
     return (_db.batch()
-          ..update(_bills(householdId).doc(updatedBill.id),
-              _billToMap(updatedBill))
+          ..update(
+              _bills(householdId).doc(updatedBill.id), _billToMap(updatedBill))
           ..set(_expenses(householdId).doc(), {
             ..._expenseToMap(expense),
             'createdAt': FieldValue.serverTimestamp(),
@@ -177,7 +192,7 @@ class FirestoreFinanceRepository implements FinanceRepository {
       'category': expense.category.name,
       'date': Timestamp.fromDate(expense.date),
       'notes': expense.notes,
-      'hasReceipt': expense.hasReceipt,
+      'receiptIds': expense.receiptIds,
       'billId': expense.billId,
     };
   }
@@ -193,15 +208,23 @@ class FirestoreFinanceRepository implements FinanceRepository {
         for (final entry in shares.entries)
           entry.key as String: (entry.value as num).toInt(),
       },
-      splitType: SplitType.values.asNameMap()[data['splitType']] ??
-          SplitType.equal,
+      splitType:
+          SplitType.values.asNameMap()[data['splitType']] ?? SplitType.equal,
       category: ExpenseCategory.values.asNameMap()[data['category']] ??
           ExpenseCategory.other,
       date: (data['date'] as Timestamp?)?.toDate() ?? DateTime.now(),
       notes: data['notes'] as String? ?? '',
-      hasReceipt: data['hasReceipt'] as bool? ?? false,
+      receiptIds: _receiptIdsFrom(id, data),
       billId: data['billId'] as String?,
     );
+  }
+
+  /// Expenses saved before several photos were allowed have hasReceipt
+  /// instead, with the photo stored under the expense's own id.
+  static List<String> _receiptIdsFrom(String id, Map<String, dynamic> data) {
+    final ids = data['receiptIds'];
+    if (ids is List) return ids.cast<String>();
+    return data['hasReceipt'] == true ? [id] : const [];
   }
 
   static Map<String, dynamic> _billToMap(Bill bill) {
@@ -214,9 +237,8 @@ class FirestoreFinanceRepository implements FinanceRepository {
       'splitBetweenIds': bill.splitBetweenIds,
       'notes': bill.notes,
       'isPaid': bill.isPaid,
-      'lastPaidAt': bill.lastPaidAt == null
-          ? null
-          : Timestamp.fromDate(bill.lastPaidAt!),
+      'lastPaidAt':
+          bill.lastPaidAt == null ? null : Timestamp.fromDate(bill.lastPaidAt!),
     };
   }
 

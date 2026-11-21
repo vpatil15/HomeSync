@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -39,7 +40,7 @@ class _ExpenseDetail extends StatelessWidget {
     final confirmed = await showConfirmDialog(
       context,
       title: 'Delete expense?',
-      message: '"${expense.title}" and its receipt photo will be removed for '
+      message: '"${expense.title}" and its receipt photos will be removed for '
           'everyone, and the balances will change.',
       confirmLabel: 'Delete',
       destructive: true,
@@ -49,7 +50,7 @@ class _ExpenseDetail extends StatelessWidget {
     final repository = AppScope.services(context).finances;
     final navigator = Navigator.of(context);
     try {
-      await repository.deleteExpense(householdId, expense.id);
+      await repository.deleteExpense(householdId, expense);
       navigator.pop();
       if (context.mounted) showSnack(context, 'Expense deleted');
     } on Exception {
@@ -133,7 +134,8 @@ class _ExpenseDetail extends StatelessWidget {
                   const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                    child: Text('Split ${expense.splitType.label.toLowerCase()}',
+                    child: Text(
+                        'Split ${expense.splitType.label.toLowerCase()}',
                         style: theme.textTheme.titleSmall),
                   ),
                   for (final entry in expense.shares.entries)
@@ -146,7 +148,8 @@ class _ExpenseDetail extends StatelessWidget {
                       title: Text(session.memberName(entry.key)),
                       subtitle: entry.key == expense.paidById
                           ? const Text('Paid for everyone')
-                          : Text('Owes ${session.memberName(expense.paidById)}'),
+                          : Text(
+                              'Owes ${session.memberName(expense.paidById)}'),
                       trailing: Text(formatCents(entry.value),
                           style: theme.textTheme.titleSmall),
                     ),
@@ -183,129 +186,175 @@ class _ExpenseDetail extends StatelessWidget {
   }
 }
 
-class _ReceiptCard extends StatelessWidget {
+/// The expense's receipt photos, with buttons to add more or remove one.
+class _ReceiptCard extends StatefulWidget {
   const _ReceiptCard({required this.expense});
 
   final Expense expense;
 
-  Future<void> _addOrReplace(BuildContext context) async {
+  @override
+  State<_ReceiptCard> createState() => _ReceiptCardState();
+}
+
+class _ReceiptCardState extends State<_ReceiptCard> {
+  // Each photo is loaded once and kept, instead of downloading it again
+  // every time the screen rebuilds.
+  final Map<String, Uint8List?> _photos = {};
+  final Map<String, StreamSubscription<Uint8List?>> _subscriptions = {};
+  bool _adding = false;
+
+  List<String> get _ids => widget.expense.receiptIds;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncSubscriptions();
+  }
+
+  @override
+  void didUpdateWidget(_ReceiptCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncSubscriptions();
+  }
+
+  /// Starts loading photos that were just added and stops listening to
+  /// removed ones.
+  void _syncSubscriptions() {
     final householdId = AppScope.readSession(context).household!.id;
-    final repository = AppScope.services(context).finances;
-    final photo = await pickReceiptPhoto(context);
-    if (photo == null || !context.mounted) return;
-    try {
-      await repository.saveReceipt(householdId, expense.id, photo);
-      if (context.mounted) showSnack(context, 'Receipt saved');
-    } on Exception {
-      if (context.mounted) {
-        showSnack(context, 'Could not save the photo. Please try again.');
+    final finances = AppScope.services(context).finances;
+    for (final id in _subscriptions.keys.toList()) {
+      if (!_ids.contains(id)) {
+        _subscriptions.remove(id)!.cancel();
+        _photos.remove(id);
       }
+    }
+    for (final id in _ids) {
+      _subscriptions[id] ??=
+          finances.watchReceipt(householdId, id).listen((photo) {
+        if (mounted) setState(() => _photos[id] = photo);
+      }, onError: (Object _) {});
     }
   }
 
-  Future<void> _remove(BuildContext context) async {
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions.values) {
+      subscription.cancel();
+    }
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final householdId = AppScope.readSession(context).household!.id;
+    final repository = AppScope.services(context).finances;
+    final photos = await pickReceiptPhotos(context, alreadyAdded: _ids.length);
+    if (photos.isEmpty || !mounted) return;
+    setState(() => _adding = true);
+    try {
+      await repository.addReceipts(householdId, widget.expense, photos);
+      if (mounted) {
+        showSnack(
+            context,
+            photos.length == 1
+                ? 'Receipt saved'
+                : '${photos.length} receipts saved');
+      }
+    } on Exception {
+      if (mounted) showSnack(context, 'Could not save. Please try again.');
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  Future<void> _remove(String receiptId) async {
     final confirmed = await showConfirmDialog(
       context,
-      title: 'Remove receipt?',
+      title: 'Remove this photo?',
       message: 'The photo will be deleted for everyone.',
       confirmLabel: 'Remove',
       destructive: true,
     );
-    if (!confirmed || !context.mounted) return;
+    if (!confirmed || !mounted) return;
     final householdId = AppScope.readSession(context).household!.id;
     try {
       await AppScope.services(context)
           .finances
-          .deleteReceipt(householdId, expense.id);
+          .deleteReceipt(householdId, widget.expense.id, receiptId);
     } on Exception {
-      if (context.mounted) {
+      if (mounted) {
         showSnack(context, 'Could not remove the photo. Please try again.');
       }
     }
   }
 
+  void _open(String receiptId) {
+    final loaded = [
+      for (final id in _ids)
+        if (_photos[id] != null) (id, _photos[id]!),
+    ];
+    final index = loaded.indexWhere((entry) => entry.$1 == receiptId);
+    if (index < 0) return;
+    showReceiptsFullScreen(context, [for (final entry in loaded) entry.$2],
+        initialIndex: index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    if (!expense.hasReceipt) {
+    final ids = _ids;
+    final canAdd = ids.length < maxReceiptPhotos && !_adding;
+
+    if (ids.isEmpty) {
       return OutlinedButton.icon(
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         icon: const Icon(Icons.add_a_photo_outlined),
-        label: const Text('Add receipt photo'),
-        onPressed: () => _addOrReplace(context),
+        label: Text(_adding ? 'Saving...' : 'Add receipt photos'),
+        onPressed: canAdd ? _add : null,
       );
     }
 
-    final householdId = AppScope.readSession(context).household!.id;
     return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-            child: Row(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
                 Expanded(
-                    child: Text('Receipt', style: theme.textTheme.titleSmall)),
-                TextButton(
-                  onPressed: () => _addOrReplace(context),
-                  child: const Text('Replace'),
+                  child: Text(
+                      ids.length == 1 ? 'Receipt' : 'Receipts (${ids.length})',
+                      style: theme.textTheme.titleSmall),
                 ),
-                TextButton(
-                  onPressed: () => _remove(context),
-                  child: const Text('Remove'),
-                ),
+                if (ids.length < maxReceiptPhotos)
+                  TextButton.icon(
+                    onPressed: canAdd ? _add : null,
+                    icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                    label: Text(_adding ? 'Saving...' : 'Add'),
+                  ),
               ],
             ),
-          ),
-          _ReceiptImage(householdId: householdId, expenseId: expense.id),
-        ],
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 96,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: ids.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final id = ids[index];
+                  return ReceiptThumbnail(
+                    key: ValueKey(id),
+                    photo: _photos[id],
+                    onTap: () => _open(id),
+                    onRemove: () => _remove(id),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
-    );
-  }
-}
-
-/// Loads the photo once and keeps listening, instead of starting a new
-/// download every time the screen rebuilds.
-class _ReceiptImage extends StatefulWidget {
-  const _ReceiptImage({required this.householdId, required this.expenseId});
-
-  final String householdId;
-  final String expenseId;
-
-  @override
-  State<_ReceiptImage> createState() => _ReceiptImageState();
-}
-
-class _ReceiptImageState extends State<_ReceiptImage> {
-  late final Stream<Uint8List?> _photo = AppScope.services(context)
-      .finances
-      .watchReceipt(widget.householdId, widget.expenseId);
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<Uint8List?>(
-      stream: _photo,
-      builder: (context, snapshot) {
-        final photo = snapshot.data;
-        if (snapshot.hasError) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Could not load the photo.'),
-          );
-        }
-        if (photo == null) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        return InkWell(
-          onTap: () => showReceiptFullScreen(context, photo),
-          child: Image.memory(photo, height: 240, fit: BoxFit.cover),
-        );
-      },
     );
   }
 }

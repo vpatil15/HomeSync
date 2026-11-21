@@ -33,7 +33,7 @@ class Expense {
     required this.category,
     required this.date,
     this.notes = '',
-    this.hasReceipt = false,
+    this.receiptIds = const [],
     this.billId,
   });
 
@@ -53,8 +53,11 @@ class Expense {
   final DateTime date;
   final String notes;
 
-  /// True when a receipt photo is saved for this expense.
-  final bool hasReceipt;
+  /// The saved receipt photos, in the order they were added. Each photo is
+  /// its own document (households/{id}/receipts/{receiptId}).
+  final List<String> receiptIds;
+
+  bool get hasReceipt => receiptIds.isNotEmpty;
 
   /// Set when this expense was created by paying a bill.
   final String? billId;
@@ -64,7 +67,7 @@ class Expense {
   /// The part of the expense that [memberId] is responsible for.
   int shareOf(String memberId) => shares[memberId] ?? 0;
 
-  Expense copyWith({String? id, bool? hasReceipt}) {
+  Expense copyWith({String? id, List<String>? receiptIds}) {
     return Expense(
       id: id ?? this.id,
       title: title,
@@ -75,7 +78,7 @@ class Expense {
       category: category,
       date: date,
       notes: notes,
-      hasReceipt: hasReceipt ?? this.hasReceipt,
+      receiptIds: receiptIds ?? this.receiptIds,
       billId: billId,
     );
   }

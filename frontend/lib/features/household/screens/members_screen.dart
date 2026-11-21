@@ -18,6 +18,20 @@ class MembersScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _resend(BuildContext context, HouseholdMember member) async {
+    final session = AppScope.readSession(context);
+    try {
+      await AppScope.services(context).households.resendInvite(
+            householdId: session.household!.id,
+            memberId: member.id,
+          );
+      if (context.mounted)
+        showSnack(context, 'Invite sent again to ${member.email}');
+    } on Exception {
+      if (context.mounted) showSnack(context, 'Could not resend. Try again.');
+    }
+  }
+
   Future<void> _remove(BuildContext context, HouseholdMember member) async {
     final session = AppScope.readSession(context);
     final households = AppScope.services(context).households;
@@ -63,12 +77,26 @@ class MembersScreen extends StatelessWidget {
                   child: Text(member.name.isEmpty ? '?' : member.name[0]),
                 ),
                 title: Text(session.memberName(member.id)),
-                subtitle: Text(member.email),
+                subtitle: member.isInvited
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(member.email),
+                          _InviteEmailLine(member.inviteEmail),
+                        ],
+                      )
+                    : Text(member.email),
+                isThreeLine: member.isInvited,
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (member.isOwner) const _Tag('Owner'),
-                    if (member.isInvited) const _Tag('Invited'),
+                    if (member.isInvited)
+                      IconButton(
+                        tooltip: 'Resend invite',
+                        icon: const Icon(Icons.forward_to_inbox_outlined),
+                        onPressed: () => _resend(context, member),
+                      ),
                     if (_canRemove(
                         session.isOwner, member, session.currentMemberId))
                       IconButton(
@@ -111,6 +139,49 @@ class _Tag extends StatelessWidget {
         label: Text(label),
         visualDensity: VisualDensity.compact,
         padding: EdgeInsets.zero,
+      ),
+    );
+  }
+}
+
+/// "Invite email sent", "Sending invite email..." or "Email could not be sent".
+class _InviteEmailLine extends StatelessWidget {
+  const _InviteEmailLine(this.status);
+
+  final InviteEmailStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final (icon, label, color) = switch (status) {
+      InviteEmailStatus.sending => (
+          Icons.schedule_send_outlined,
+          'Invited · sending email...',
+          colors.onSurfaceVariant
+        ),
+      InviteEmailStatus.sent => (
+          Icons.mark_email_read_outlined,
+          'Invited · email sent',
+          colors.primary
+        ),
+      InviteEmailStatus.failed => (
+          Icons.error_outline,
+          'Invited · email not sent, tap resend',
+          colors.error
+        ),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(label,
+                style: TextStyle(color: color, fontSize: 12),
+                overflow: TextOverflow.ellipsis),
+          ),
+        ],
       ),
     );
   }

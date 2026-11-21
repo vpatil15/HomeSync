@@ -7,12 +7,17 @@ class BulletinMessage {
   final String authorName;
   final DateTime? createdAt;
 
+  /// True when a photo is attached. The photo itself is stored separately
+  /// (bulletinPhotos/{messageId}) so the message list stays small.
+  final bool hasPhoto;
+
   const BulletinMessage({
     required this.id,
     required this.text,
     required this.authorId,
     required this.authorName,
     this.createdAt,
+    this.hasPhoto = false,
   });
 
   factory BulletinMessage.fromFirestore(
@@ -30,6 +35,7 @@ class BulletinMessage {
       createdAt: timestamp is Timestamp
           ? timestamp.toDate()
           : null,
+      hasPhoto: data['hasPhoto'] as bool? ?? false,
     );
   }
 }
