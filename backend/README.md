@@ -77,7 +77,10 @@ email before the roommate does and accept their invitation. Adding email
 verification (and requiring `request.auth.token.email_verified` in the
 rules) closes this gap.
 
-## Cloud Functions
+## Invitation emails
 
-Invitation emails are sent by Cloud Functions in `functions/`. See
-[functions/README.md](functions/README.md) for setup (needs the Blaze plan).
+Invitations are emailed for free by a Google Apps Script in `apps-script/`.
+See [apps-script/README.md](apps-script/README.md) for the 5-minute setup.
+
+`functions/` holds the same emails as Cloud Functions, for if the project
+moves to the Blaze plan later; see [functions/README.md](functions/README.md).
