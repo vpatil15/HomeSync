@@ -21,8 +21,19 @@ abstract class HouseholdRepository {
   Stream<List<HouseholdMember>> watchMembers(String householdId);
 
   /// Creates a household with [owner] as its first member and returns its id.
+  /// When [leaveHouseholdId] is given, the person leaves that household in
+  /// the same step.
   Future<String> createHousehold({
     required String name,
+    required UserProfile owner,
+    String? leaveHouseholdId,
+  });
+
+  /// Deletes the household and everything in it (chores, money, shopping,
+  /// messages, photos and members). Only the owner can do this. Everyone
+  /// else who lived there is sent back to the setup screen.
+  Future<void> deleteHousehold({
+    required String householdId,
     required UserProfile owner,
   });
 
@@ -36,6 +47,13 @@ abstract class HouseholdRepository {
     required String name,
     required String email,
     required UserProfile invitedBy,
+  });
+
+  /// Records whether the invitation email reached the invited person.
+  Future<void> setInviteEmailStatus({
+    required String householdId,
+    required String memberId,
+    required InviteEmailStatus status,
   });
 
   /// Emails the invitation to an invited person again.
@@ -53,9 +71,19 @@ abstract class HouseholdRepository {
   /// Invitations waiting for the person with this email.
   Stream<List<PendingInvite>> watchInvitesFor(String email);
 
+  /// Joins the household. When [leaveHouseholdId] is given, the person
+  /// leaves that household in the same step (switching households).
   Future<void> acceptInvite({
     required String householdId,
     required UserProfile profile,
+    String? leaveHouseholdId,
+  });
+
+  /// Links the person's profile back to a household they already belong to.
+  Future<void> rejoinHousehold({
+    required String householdId,
+    required UserProfile profile,
+    String? leaveHouseholdId,
   });
 
   Future<void> declineInvite({
