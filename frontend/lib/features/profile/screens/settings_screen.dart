@@ -7,7 +7,10 @@ import '../../../shared/widgets/snack.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../household/screens/household_details_screen.dart';
 import '../../household/screens/members_screen.dart';
+import '../../household/widgets/household_actions.dart';
+import '../../household/widgets/invite_actions.dart';
 import '../../household/widgets/invite_member_dialog.dart';
+import '../../household/widgets/pending_invite_card.dart';
 import '../models/user_profile.dart';
 import '../widgets/member_avatar.dart';
 import 'edit_profile_screen.dart';
@@ -21,9 +24,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _invite(BuildContext context) async {
     final email = await showInviteMemberDialog(context);
-    if (email != null && context.mounted) {
-      showSnack(context, 'Invite sent to $email');
-    }
+    if (email != null && context.mounted) showInvitedSnack(context, email);
   }
 
   /// Saves a change to the person's preferences.
@@ -140,6 +141,14 @@ class SettingsScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
+        // ---------- Invitations to other households ----------
+        // Only real invitations from other people; old memberships only
+        // matter when someone has no household (see the setup screen).
+        for (final invite in session.invites)
+          if (!invite.alreadyJoined)
+            PendingInviteCard(
+                key: ValueKey(invite.householdId), invite: invite),
+
         // ---------- Profile ----------
         Card(
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -185,6 +194,21 @@ class SettingsScreen extends StatelessWidget {
           subtitle: const Text('Add a roommate by name and email'),
           onTap: () => _invite(context),
         ),
+        ListTile(
+          leading: const Icon(Icons.add_home_outlined),
+          title: const Text('Create a new household'),
+          subtitle: const Text('Start over in a household of your own'),
+          onTap: () => createHouseholdFlow(context),
+        ),
+        if (session.isOwner)
+          ListTile(
+            leading: Icon(Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error),
+            title: Text('Delete household',
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            subtitle: const Text('Removes it and all its data for everyone'),
+            onTap: () => deleteHouseholdFlow(context),
+          ),
 
         // ---------- Notifications ----------
         const _SectionHeader('Notifications'),
