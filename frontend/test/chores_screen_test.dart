@@ -39,6 +39,33 @@ void main() {
     expect(chore.approverId, 'ada@example.com');
   });
 
+  testWidgets('anyone in the household can be the approver', (tester) async {
+    final setup = householdWithAda();
+    await pumpApp(tester, setup.backend);
+    await openTab(tester, 'Chores');
+    await tester.tap(find.text('Create Task'));
+    await tester.pumpAndSettle();
+
+    await enterField(tester, 'Task Name', 'Water the plants');
+    await tester.tap(find.widgetWithText(TextFormField, 'Due Date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // Alex is not a collaborator, but is listed as an approver.
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('Priya (invited)'), findsWidgets);
+    await tester.tap(find.text('Alex').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Create Task'));
+    await tester.pumpAndSettle();
+
+    final chore = setup.backend.chores[setup.householdId]!.values.single;
+    expect(chore.collaboratorIds, ['ada@example.com']);
+    expect(chore.approverId, 'alex@example.com');
+  });
+
   testWidgets('invite someone new straight from the collaborator list',
       (tester) async {
     final setup = householdWithAda();
