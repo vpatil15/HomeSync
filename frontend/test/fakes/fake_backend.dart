@@ -13,6 +13,7 @@ import 'package:homesync/features/expenses/models/bill.dart';
 import 'package:homesync/features/expenses/models/expense.dart';
 import 'package:homesync/features/expenses/models/payment.dart';
 import 'package:homesync/features/household/data/household_repository.dart';
+import 'package:homesync/features/household/data/invite_email_service.dart';
 import 'package:homesync/features/household/models/household.dart';
 import 'package:homesync/features/household/models/household_member.dart';
 import 'package:homesync/features/profile/data/user_repository.dart';
@@ -56,7 +57,11 @@ class FakeBackend {
     finances: _FakeFinances(this),
     shopping: _FakeShopping(),
     bulletinBoard: _FakeBulletinBoard(),
+    inviteEmails: inviteEmails,
   );
+
+  /// Pretend email sender. Tests can turn it on, or make it fail.
+  final FakeInviteEmails inviteEmails = FakeInviteEmails();
 
   String newId(String prefix) => '$prefix${_nextId++}';
 
@@ -249,10 +254,34 @@ class _FakeHouseholds implements HouseholdRepository {
   Future<String> createHousehold({
     required String name,
     required UserProfile owner,
+    String? leaveHouseholdId,
   }) async {
+    if (leaveHouseholdId != null) {
+      _db.members[leaveHouseholdId]!.remove(owner.email);
+    }
     final id = _db.addHousehold(owner.uid, name: name);
     _db._changed();
     return id;
+  }
+
+  @override
+  Future<void> deleteHousehold({
+    required String householdId,
+    required UserProfile owner,
+  }) async {
+    for (final table in [
+      _db.members,
+      _db.chores,
+      _db.expenses,
+      _db.bills,
+      _db.payments,
+      _db.receipts,
+    ]) {
+      table.remove(householdId);
+    }
+    _db.households.remove(householdId);
+    _db.users[owner.uid] = _db.users[owner.uid]!.copyWith(clearHousehold: true);
+    _db._changed();
   }
 
   @override
@@ -285,6 +314,24 @@ class _FakeHouseholds implements HouseholdRepository {
   }
 
   @override
+  Future<void> setInviteEmailStatus({
+    required String householdId,
+    required String memberId,
+    required InviteEmailStatus status,
+  }) async {
+    final m = _db.members[householdId]![memberId]!;
+    _db.members[householdId]![memberId] = HouseholdMember(
+      email: m.email,
+      name: m.name,
+      status: m.status,
+      role: m.role,
+      uid: m.uid,
+      inviteEmail: status,
+    );
+    _db._changed();
+  }
+
+  @override
   Future<void> resendInvite({
     required String householdId,
     required String memberId,
@@ -305,11 +352,14 @@ class _FakeHouseholds implements HouseholdRepository {
   Stream<List<PendingInvite>> watchInvitesFor(String email) {
     return _db._watch(() => [
           for (final entry in _db.members.entries)
-            if (entry.value[email]?.status == MemberStatus.invited)
+            if (entry.value[email] case final member?)
               PendingInvite(
                 householdId: entry.key,
-                householdName: _db.inviteDetails['${entry.key}/$email']!.$1,
-                invitedByName: _db.inviteDetails['${entry.key}/$email']!.$2,
+                householdName: _db.inviteDetails['${entry.key}/$email']?.$1 ??
+                    _db.households[entry.key]!.name,
+                invitedByName:
+                    _db.inviteDetails['${entry.key}/$email']?.$2 ?? 'Someone',
+                alreadyJoined: member.status == MemberStatus.active,
               ),
         ]);
   }
@@ -318,7 +368,11 @@ class _FakeHouseholds implements HouseholdRepository {
   Future<void> acceptInvite({
     required String householdId,
     required UserProfile profile,
+    String? leaveHouseholdId,
   }) async {
+    if (leaveHouseholdId != null) {
+      _db.members[leaveHouseholdId]!.remove(profile.email);
+    }
     _db.members[householdId]![profile.email] = HouseholdMember(
       email: profile.email,
       name: profile.fullName,
@@ -326,6 +380,20 @@ class _FakeHouseholds implements HouseholdRepository {
       role: MemberRole.member,
       uid: profile.uid,
     );
+    _db.users[profile.uid] =
+        _db.users[profile.uid]!.copyWith(householdId: householdId);
+    _db._changed();
+  }
+
+  @override
+  Future<void> rejoinHousehold({
+    required String householdId,
+    required UserProfile profile,
+    String? leaveHouseholdId,
+  }) async {
+    if (leaveHouseholdId != null) {
+      _db.members[leaveHouseholdId]!.remove(profile.email);
+    }
     _db.users[profile.uid] =
         _db.users[profile.uid]!.copyWith(householdId: householdId);
     _db._changed();
@@ -358,6 +426,12 @@ class _FakeChores implements ChoreRepository {
   @override
   Stream<List<Chore>> watchChores(String householdId) =>
       _db._watch(() => _db.chores[householdId]?.values.toList() ?? const []);
+
+  @override
+  Future<void> deleteChore(String householdId, String choreId) async {
+    _db.chores[householdId]!.remove(choreId);
+    _db._changed();
+  }
 
   @override
   Future<String> addChore(String householdId, Chore chore) async {
@@ -585,4 +659,24 @@ class _FakeBulletinBoard implements BulletinBoardRepository {
     required String createdBy,
     required String creatorName,
   }) async {}
+}
+
+class FakeInviteEmails implements InviteEmailService {
+  @override
+  bool isConfigured = false;
+
+  /// When set, sending fails with this message.
+  String? failWith;
+
+  /// The member ids emails were sent to.
+  final List<String> sentTo = [];
+
+  @override
+  Future<void> send({
+    required String householdId,
+    required String memberId,
+  }) async {
+    if (failWith != null) throw InviteEmailException(failWith!);
+    sentTo.add(memberId);
+  }
 }

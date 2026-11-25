@@ -165,14 +165,17 @@ class Session extends ChangeNotifier {
   void _watchHousehold(UserProfile profile) {
     _cancelHousehold();
     final householdId = profile.householdId;
-    if (householdId == null) {
-      _householdSubscriptions
-          .add(_services.households.watchInvitesFor(profile.email).listen(
-                _update((invites) => _invites = invites),
-                onError: (Object e) => debugPrint('Could not load invites: $e'),
-              ));
-      return;
-    }
+    // Invitations are shown even to people who already have a household,
+    // so they can switch to the one they were invited to.
+    _householdSubscriptions
+        .add(_services.households.watchInvitesFor(profile.email).listen(
+              _update((invites) => _invites = [
+                    for (final invite in invites)
+                      if (invite.householdId != householdId) invite,
+                  ]),
+              onError: (Object e) => debugPrint('Could not load invites: $e'),
+            ));
+    if (householdId == null) return;
     _householdSubscriptions.addAll([
       _services.households.watchHousehold(householdId).listen(
         (household) {

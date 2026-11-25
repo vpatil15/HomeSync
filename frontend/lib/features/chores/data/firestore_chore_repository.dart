@@ -49,6 +49,11 @@ class FirestoreChoreRepository implements ChoreRepository {
     return batch.commit();
   }
 
+  @override
+  Future<void> deleteChore(String householdId, String choreId) {
+    return _chores(householdId).doc(choreId).delete();
+  }
+
   static Map<String, dynamic> _toMap(Chore chore) {
     return {
       'title': chore.title,

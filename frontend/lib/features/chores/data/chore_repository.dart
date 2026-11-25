@@ -17,4 +17,7 @@ abstract class ChoreRepository {
     Chore approved, {
     Chore? nextOccurrence,
   });
+
+  /// Removes a completed task from the list.
+  Future<void> deleteChore(String householdId, String choreId);
 }

@@ -25,8 +25,15 @@ class FirestoreUserRepository implements UserRepository {
 
   @override
   Stream<UserProfile?> watchProfile(String uid) {
-    return _users.doc(uid).snapshots().map(
-        (snapshot) => snapshot.exists ? _fromDoc(uid, snapshot.data()!) : null);
+    // Only saved changes are passed on. Otherwise, right after joining a
+    // household, the app would open it before Firebase has recorded the
+    // membership, be refused, and treat that as being removed.
+    return _users
+        .doc(uid)
+        .snapshots(includeMetadataChanges: true)
+        .where((snapshot) => !snapshot.metadata.hasPendingWrites)
+        .map((snapshot) =>
+            snapshot.exists ? _fromDoc(uid, snapshot.data()!) : null);
   }
 
   @override

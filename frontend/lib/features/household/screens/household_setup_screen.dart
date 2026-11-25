@@ -52,10 +52,15 @@ class _HouseholdSetupScreenState extends State<HouseholdSetupScreen> {
   void _accept(PendingInvite invite) {
     final households = AppScope.services(context).households;
     final profile = AppScope.readSession(context).profile!;
-    _run(() => households.acceptInvite(
-          householdId: invite.householdId,
-          profile: profile,
-        ));
+    _run(() => invite.alreadyJoined
+        ? households.rejoinHousehold(
+            householdId: invite.householdId,
+            profile: profile,
+          )
+        : households.acceptInvite(
+            householdId: invite.householdId,
+            profile: profile,
+          ));
   }
 
   void _decline(PendingInvite invite) {
@@ -93,9 +98,22 @@ class _HouseholdSetupScreenState extends State<HouseholdSetupScreen> {
             const SizedBox(height: 8),
             const Text('Join a household you were invited to, or create a new '
                 'one and invite the people you live with.'),
+            const SizedBox(height: 16),
+            // Invitations are matched by email, so show which one is used.
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.mail_outline),
+                title: Text('Logged in as ${profile.email}'),
+                subtitle: Text(session.invites.isEmpty
+                    ? 'No invitations for this email yet. If someone invited '
+                        'you, ask them to check they used this exact address.'
+                    : 'Your households and invitations are below.'),
+              ),
+            ),
             if (session.invites.isNotEmpty) ...[
               const SizedBox(height: 24),
-              Text('Your invitations', style: theme.textTheme.titleMedium),
+              Text('Your households and invitations',
+                  style: theme.textTheme.titleMedium),
               const SizedBox(height: 8),
               for (final invite in session.invites)
                 Card(
@@ -107,19 +125,25 @@ class _HouseholdSetupScreenState extends State<HouseholdSetupScreen> {
                         Text(invite.householdName,
                             style: theme.textTheme.titleMedium),
                         const SizedBox(height: 4),
-                        Text('${invite.invitedByName} invited you to join.'),
+                        Text(invite.alreadyJoined
+                            ? "You're already a member of this household."
+                            : '${invite.invitedByName} invited you to join.'),
                         const SizedBox(height: 12),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            TextButton(
-                              onPressed: _busy ? null : () => _decline(invite),
-                              child: const Text('Decline'),
-                            ),
-                            const SizedBox(width: 8),
+                            if (!invite.alreadyJoined) ...[
+                              TextButton(
+                                onPressed:
+                                    _busy ? null : () => _decline(invite),
+                                child: const Text('Decline'),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                             FilledButton(
                               onPressed: _busy ? null : () => _accept(invite),
-                              child: const Text('Join'),
+                              child: Text(
+                                  invite.alreadyJoined ? 'Rejoin' : 'Join'),
                             ),
                           ],
                         ),

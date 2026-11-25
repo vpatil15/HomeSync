@@ -95,7 +95,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         items: List.generate(
           _screenTitles.length,
           (index) => BottomNavigationBarItem(
-            icon: Icon(_screenIcons[index]),
+            // A dot on Settings when someone invited you to their household.
+            icon: Badge(
+              isLabelVisible: _screenTitles[index] == 'Settings' &&
+                  AppScope.session(context)
+                      .invites
+                      .any((invite) => !invite.alreadyJoined),
+              child: Icon(_screenIcons[index]),
+            ),
             label: _screenTitles[index],
           ),
         ),

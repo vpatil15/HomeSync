@@ -43,9 +43,14 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
   Future<String> createHousehold({
     required String name,
     required UserProfile owner,
+    String? leaveHouseholdId,
   }) async {
     final household = _households.doc();
-    final batch = _db.batch()
+    final batch = _db.batch();
+    if (leaveHouseholdId != null) {
+      batch.delete(_members(leaveHouseholdId).doc(owner.email));
+    }
+    batch
       ..set(household, {
         'name': name.trim(),
         'ownerId': owner.uid,
@@ -63,6 +68,53 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
       ..update(_user(owner.uid), {'householdId': household.id});
     await batch.commit();
     return household.id;
+  }
+
+  /// Everything stored inside a household.
+  static const _householdCollections = [
+    'chores',
+    'expenses',
+    'bills',
+    'payments',
+    'receipts',
+    'shoppingItems',
+    'bulletinMessages',
+    'bulletinPhotos',
+    'activities',
+    'memberPhotos',
+    'members',
+  ];
+
+  @override
+  Future<void> deleteHousehold({
+    required String householdId,
+    required UserProfile owner,
+  }) async {
+    final household = _households.doc(householdId);
+    final ownerRecord = _members(householdId).doc(owner.email);
+    final docs = <DocumentReference<Map<String, dynamic>>>[];
+    for (final name in _householdCollections) {
+      final snapshot = await household.collection(name).get();
+      docs.addAll(snapshot.docs
+          .map((doc) => doc.reference)
+          .where((ref) => ref.path != ownerRecord.path));
+    }
+    // Firestore allows 500 changes per batch. The owner's own record and the
+    // household go last, together, so the owner keeps permission until the
+    // very end.
+    const chunk = 450;
+    for (var i = 0; i < docs.length; i += chunk) {
+      final batch = _db.batch();
+      for (final ref in docs.skip(i).take(chunk)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+    await (_db.batch()
+          ..delete(ownerRecord)
+          ..delete(household)
+          ..update(_user(owner.uid), {'householdId': null}))
+        .commit();
   }
 
   @override
@@ -101,6 +153,19 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
   }
 
   @override
+  Future<void> setInviteEmailStatus({
+    required String householdId,
+    required String memberId,
+    required InviteEmailStatus status,
+  }) {
+    return _members(householdId).doc(memberId).update({
+      'inviteEmailStatus': status.name,
+      if (status == InviteEmailStatus.sent)
+        'inviteEmailSentAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
   Future<void> resendInvite({
     required String householdId,
     required String memberId,
@@ -125,25 +190,43 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
         .collectionGroup('members')
         .where('email', isEqualTo: normalizeEmail(email))
         .snapshots()
-        .map((snapshot) => [
+        .asyncMap((snapshot) async => [
               for (final doc in snapshot.docs)
-                if (doc.data()['status'] == MemberStatus.invited.name)
-                  PendingInvite(
-                    householdId: doc.reference.parent.parent!.id,
-                    householdName:
-                        doc.data()['householdName'] as String? ?? 'A household',
-                    invitedByName:
-                        doc.data()['invitedByName'] as String? ?? 'Someone',
-                  ),
+                PendingInvite(
+                  householdId: doc.reference.parent.parent!.id,
+                  householdName: doc.data()['householdName'] as String? ??
+                      // Owners' records don't store the name, but they can
+                      // read their household.
+                      await _householdName(doc.reference.parent.parent!),
+                  invitedByName:
+                      doc.data()['invitedByName'] as String? ?? 'Someone',
+                  alreadyJoined:
+                      doc.data()['status'] == MemberStatus.active.name,
+                ),
             ]);
+  }
+
+  Future<String> _householdName(
+      DocumentReference<Map<String, dynamic>> household) async {
+    try {
+      final snapshot = await household.get();
+      return snapshot.data()?['name'] as String? ?? 'A household';
+    } on FirebaseException {
+      return 'A household';
+    }
   }
 
   @override
   Future<void> acceptInvite({
     required String householdId,
     required UserProfile profile,
+    String? leaveHouseholdId,
   }) {
-    final batch = _db.batch()
+    final batch = _db.batch();
+    if (leaveHouseholdId != null) {
+      batch.delete(_members(leaveHouseholdId).doc(profile.email));
+    }
+    batch
       ..update(_members(householdId).doc(profile.email), {
         'status': MemberStatus.active.name,
         'uid': profile.uid,
@@ -151,6 +234,20 @@ class FirestoreHouseholdRepository implements HouseholdRepository {
         'joinedAt': FieldValue.serverTimestamp(),
       })
       ..update(_user(profile.uid), {'householdId': householdId});
+    return batch.commit();
+  }
+
+  @override
+  Future<void> rejoinHousehold({
+    required String householdId,
+    required UserProfile profile,
+    String? leaveHouseholdId,
+  }) {
+    final batch = _db.batch();
+    if (leaveHouseholdId != null) {
+      batch.delete(_members(leaveHouseholdId).doc(profile.email));
+    }
+    batch.update(_user(profile.uid), {'householdId': householdId});
     return batch.commit();
   }
 
