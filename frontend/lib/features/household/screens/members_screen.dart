@@ -4,6 +4,7 @@ import '../../../core/app_scope.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/snack.dart';
 import '../models/household_member.dart';
+import '../widgets/invite_actions.dart';
 import '../widgets/invite_member_dialog.dart';
 
 /// Everyone in the household, with options to invite, cancel invitations,
@@ -13,20 +14,27 @@ class MembersScreen extends StatelessWidget {
 
   Future<void> _invite(BuildContext context) async {
     final email = await showInviteMemberDialog(context);
-    if (email != null && context.mounted) {
-      showSnack(context, 'Invite sent to $email');
-    }
+    if (email != null && context.mounted) showInvitedSnack(context, email);
   }
 
   Future<void> _resend(BuildContext context, HouseholdMember member) async {
-    final session = AppScope.readSession(context);
+    final householdId = AppScope.readSession(context).household!.id;
+    final services = AppScope.services(context);
+    if (services.inviteEmails.isConfigured) {
+      final error = await emailInvite(services,
+          householdId: householdId, memberId: member.id);
+      if (context.mounted) {
+        showSnack(context, error ?? 'Invite sent again to ${member.email}');
+      }
+      return;
+    }
+    // Without the email script, a Cloud Function (if deployed) sends it.
     try {
-      await AppScope.services(context).households.resendInvite(
-            householdId: session.household!.id,
-            memberId: member.id,
-          );
-      if (context.mounted)
+      await services.households
+          .resendInvite(householdId: householdId, memberId: member.id);
+      if (context.mounted) {
         showSnack(context, 'Invite sent again to ${member.email}');
+      }
     } on Exception {
       if (context.mounted) showSnack(context, 'Could not resend. Try again.');
     }
@@ -82,7 +90,12 @@ class MembersScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(member.email),
-                          _InviteEmailLine(member.inviteEmail),
+                          _InviteEmailLine(
+                            member.inviteEmail,
+                            emailsSetUp: AppScope.services(context)
+                                .inviteEmails
+                                .isConfigured,
+                          ),
                         ],
                       )
                     : Text(member.email),
@@ -92,10 +105,9 @@ class MembersScreen extends StatelessWidget {
                   children: [
                     if (member.isOwner) const _Tag('Owner'),
                     if (member.isInvited)
-                      IconButton(
-                        tooltip: 'Resend invite',
-                        icon: const Icon(Icons.forward_to_inbox_outlined),
-                        onPressed: () => _resend(context, member),
+                      _InviteMenu(
+                        onResend: () => _resend(context, member),
+                        onShare: () => shareInvite(context, member.email),
                       ),
                     if (_canRemove(
                         session.isOwner, member, session.currentMemberId))
@@ -144,16 +156,57 @@ class _Tag extends StatelessWidget {
   }
 }
 
+/// Resend the email, or share the invite another way.
+class _InviteMenu extends StatelessWidget {
+  const _InviteMenu({required this.onResend, required this.onShare});
+
+  final VoidCallback onResend;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Invite options',
+      icon: const Icon(Icons.forward_to_inbox_outlined),
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: onResend,
+          child: const ListTile(
+            leading: Icon(Icons.email_outlined),
+            title: Text('Resend invite email'),
+          ),
+        ),
+        PopupMenuItem(
+          value: onShare,
+          child: const ListTile(
+            leading: Icon(Icons.share_outlined),
+            title: Text('Share invite'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// "Invite email sent", "Sending invite email..." or "Email could not be sent".
 class _InviteEmailLine extends StatelessWidget {
-  const _InviteEmailLine(this.status);
+  const _InviteEmailLine(this.status, {required this.emailsSetUp});
 
   final InviteEmailStatus status;
+
+  /// When nothing sends emails yet, "sending" would never finish.
+  final bool emailsSetUp;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final (icon, label, color) = switch (status) {
+      InviteEmailStatus.sending when !emailsSetUp => (
+          Icons.share_outlined,
+          'Invited · use Share to send the invite',
+          colors.onSurfaceVariant
+        ),
       InviteEmailStatus.sending => (
           Icons.schedule_send_outlined,
           'Invited · sending email...',
@@ -166,7 +219,7 @@ class _InviteEmailLine extends StatelessWidget {
         ),
       InviteEmailStatus.failed => (
           Icons.error_outline,
-          'Invited · email not sent, tap resend',
+          'Invited · email not sent, try resend',
           colors.error
         ),
     };
