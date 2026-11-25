@@ -48,9 +48,15 @@ class PendingInvite {
     required this.householdId,
     required this.householdName,
     required this.invitedByName,
+    this.alreadyJoined = false,
   });
 
   final String householdId;
   final String householdName;
   final String invitedByName;
+
+  /// True when the person already joined this household but their profile
+  /// is not linked to it (for example after switching away). They can go
+  /// back in without a new invitation.
+  final bool alreadyJoined;
 }
