@@ -103,7 +103,10 @@ service cloud.firestore {
       allow update: if isMember(householdId)
         && onlyChanges(['name', 'address']);
 
-      allow delete: if false;
+      // Only the owner can delete the household, together with their own
+      // member record (see members below).
+      allow delete: if isOwner(householdId)
+        && !existsAfter(myMemberPath(householdId));
 
       // ---------- Members and invitations ----------
 
@@ -143,12 +146,18 @@ service cloud.firestore {
             && onlyChanges(['status', 'uid', 'name', 'joinedAt']))
           // Changing my own display name.
           || (isMember(householdId) && isMe() && onlyChanges(['name']))
-          // Asking for the invitation email to be sent again. A Cloud
-          // Function sends it and records inviteEmailStatus.
+          // Asking for the invitation email to be sent again (used when a
+          // Cloud Function sends the emails).
           || (isMember(householdId)
             && resource.data.status == 'invited'
             && onlyChanges(['resendRequestedAt'])
-            && incoming().resendRequestedAt == request.time);
+            && incoming().resendRequestedAt == request.time)
+          // Recording whether the invitation email went out (used when the
+          // app sends it through the Apps Script).
+          || (isMember(householdId)
+            && resource.data.status == 'invited'
+            && onlyChanges(['inviteEmailStatus', 'inviteEmailSentAt'])
+            && incoming().inviteEmailStatus in ['sent', 'failed']);
 
         allow delete: if
           // Leaving, or declining my invitation. The owner cannot leave.
@@ -156,7 +165,10 @@ service cloud.firestore {
           // Any member can cancel an invitation.
           || (isMember(householdId) && resource.data.status == 'invited')
           // The owner can remove anyone except themselves.
-          || (isOwner(householdId) && resource.data.role != 'owner');
+          || (isOwner(householdId) && resource.data.role != 'owner')
+          // The owner's own record goes when the whole household is deleted.
+          || (isMe() && isOwner(householdId)
+            && !existsAfter(householdPath(householdId)));
       }
 
 
@@ -194,8 +206,10 @@ match /bulletinMessages/{messageId} {
     && request.resource.data.authorName.size() > 0
     && request.resource.data.createdAt == request.time;
 
-  // Messages cannot be edited or deleted through this feature.
-  allow update, delete: if false;
+  // Messages cannot be edited. Only the owner can delete them, when
+  // deleting the whole household.
+  allow update: if false;
+  allow delete: if isOwner(householdId);
 }
 
 // ---------- Bulletin Board Photos ----------
@@ -216,7 +230,8 @@ match /bulletinPhotos/{messageId} {
     && getAfter(messagePath()).data.authorId == request.auth.uid
     && getAfter(messagePath()).data.hasPhoto == true;
 
-  allow update, delete: if false;
+  allow update: if false;
+  allow delete: if isOwner(householdId);
 }
 
 // ---------- Profile Pictures ----------
@@ -230,7 +245,8 @@ match /memberPhotos/{uid} {
     && request.resource.data.image is bytes
     && request.resource.data.image.size() < 950000;
 
-  allow delete: if isMember(householdId) && uid == request.auth.uid;
+  allow delete: if (isMember(householdId) && uid == request.auth.uid)
+    || isOwner(householdId);
 }
 
 // ---------- Bulletin Board Activities ----------
@@ -264,8 +280,10 @@ match /activities/{activityId} {
     && request.resource.data.creatorName.size() > 0
     && request.resource.data.createdAt == request.time;
 
-  // Activities cannot be edited or deleted through this feature.
-  allow update, delete: if false;
+  // Activities cannot be edited. Only the owner can delete them, when
+  // deleting the whole household.
+  allow update: if false;
+  allow delete: if isOwner(householdId);
 }
 
 
@@ -326,13 +344,14 @@ match /activities/{activityId} {
           return request.resource.data;
         }
 
-        // The approver must always be one of the collaborators.
+        // The approver can be anyone in the household (joined or invited).
         function validChore() {
           return incoming().title is string
             && incoming().title.size() > 0
             && incoming().collaboratorIds is list
             && incoming().collaboratorIds.size() > 0
-            && incoming().approverId in incoming().collaboratorIds;
+            && incoming().approverId is string
+            && exists(/databases/$(database)/documents/households/$(householdId)/members/$(incoming().approverId));
         }
 
         function statusChange(from, to) {
@@ -409,8 +428,10 @@ match /activities/{activityId} {
           && myEmail() in [request.resource.data.fromId, request.resource.data.toId]
           && request.resource.data.recordedById == myEmail();
         allow update: if false;
-        allow delete: if isMember(householdId)
-          && myEmail() in [resource.data.fromId, resource.data.toId];
+        // The owner can also delete them when deleting the household.
+        allow delete: if (isMember(householdId)
+          && myEmail() in [resource.data.fromId, resource.data.toId])
+          || isOwner(householdId);
       }
 
       // Receipt photos, one document per photo; the expense lists their ids
