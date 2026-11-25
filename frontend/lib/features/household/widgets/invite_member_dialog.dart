@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/app_scope.dart';
 import '../../../shared/utils/email.dart';
 import '../../auth/validators.dart';
 import '../data/household_repository.dart';
+import 'invite_actions.dart';
 
 /// Asks for a name and email and invites that person to the household.
 /// Returns the new member's id (their email), or null if cancelled.
@@ -50,16 +53,23 @@ class _InviteMemberDialogState extends State<_InviteMemberDialog> {
   Future<void> _invite() async {
     if (!_formKey.currentState!.validate()) return;
     final session = AppScope.readSession(context);
+    final services = AppScope.services(context);
+    final householdId = session.household!.id;
+    final email = normalizeEmail(_emailController.text);
     setState(() => _sending = true);
     try {
-      await AppScope.services(context).households.inviteMember(
-            household: session.household!,
-            name: _nameController.text,
-            email: _emailController.text,
-            invitedBy: session.profile!,
-          );
+      await services.households.inviteMember(
+        household: session.household!,
+        name: _nameController.text,
+        email: _emailController.text,
+        invitedBy: session.profile!,
+      );
+      // The email is sent in the background; the Members screen shows
+      // whether it went out.
+      unawaited(
+          emailInvite(services, householdId: householdId, memberId: email));
       if (!mounted) return;
-      Navigator.of(context).pop(normalizeEmail(_emailController.text));
+      Navigator.of(context).pop(email);
     } on HouseholdException catch (e) {
       _showError(e.message);
     } on Exception {
