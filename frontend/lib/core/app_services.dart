@@ -6,12 +6,15 @@ import '../features/chores/data/chore_repository.dart';
 import '../features/chores/data/firestore_chore_repository.dart';
 import '../features/expenses/data/finance_repository.dart';
 import '../features/expenses/data/firestore_finance_repository.dart';
+import '../features/household/data/apps_script_invite_email_service.dart';
 import '../features/household/data/firestore_household_repository.dart';
 import '../features/household/data/household_repository.dart';
+import '../features/household/data/invite_email_service.dart';
 import '../features/profile/data/firestore_user_repository.dart';
 import '../features/profile/data/user_repository.dart';
 import '../features/shopping/data/shopping_repository.dart';
 import '../features/shopping/data/firebase_shopping_repository.dart';
+import 'app_config.dart';
 
 /// Every repository the app uses, in one place. The app uses the Firebase
 /// versions; tests pass in-memory fakes instead.
@@ -24,6 +27,7 @@ class AppServices {
     required this.finances,
     required this.shopping,
     required this.bulletinBoard,
+    required this.inviteEmails,
   });
 
   factory AppServices.firebase() {
@@ -35,6 +39,8 @@ class AppServices {
       finances: FirestoreFinanceRepository(),
       shopping: FirebaseShoppingRepository(),
       bulletinBoard: FirebaseBulletinBoardRepository(),
+      inviteEmails: AppsScriptInviteEmailService(
+          scriptUrl: AppConfig.inviteEmailScriptUrl),
     );
   }
 
@@ -45,4 +51,5 @@ class AppServices {
   final FinanceRepository finances;
   final ShoppingRepository shopping;
   final BulletinBoardRepository bulletinBoard;
+  final InviteEmailService inviteEmails;
 }
