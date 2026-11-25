@@ -32,9 +32,9 @@ class ChoreRules {
     if (collaboratorIds.isEmpty) {
       throw const ChoreException('Please choose at least one collaborator.');
     }
-    if (!collaboratorIds.contains(approverId)) {
-      throw const ChoreException(
-          'The approver must be one of the collaborators.');
+    // Any household member can approve, not only the collaborators.
+    if (approverId.isEmpty) {
+      throw const ChoreException('Please choose an approver.');
     }
     return Chore(
       title: title.trim(),
@@ -91,14 +91,13 @@ class ChoreRules {
     return chore.copyWith(status: ChoreStatus.open, clearMarkedDoneBy: true);
   }
 
-  /// Makes a different collaborator the approver.
+  /// Makes a different household member the approver.
   static Chore changeApprover(Chore chore, String newApproverId) {
     if (chore.status == ChoreStatus.completed) {
       throw const ChoreException('This task is already completed.');
     }
-    if (!chore.collaboratorIds.contains(newApproverId)) {
-      throw const ChoreException(
-          'The approver must be one of the collaborators.');
+    if (newApproverId.isEmpty) {
+      throw const ChoreException('Please choose an approver.');
     }
     return chore.copyWith(approverId: newApproverId);
   }
