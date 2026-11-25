@@ -25,7 +25,7 @@ class _CreateChoreScreenState extends State<CreateChoreScreen> {
   late final List<String> _collaboratorIds = [
     AppScope.readSession(context).currentMemberId,
   ];
-  late String? _approverId = _collaboratorIds.first;
+  late String? _approverId = AppScope.readSession(context).currentMemberId;
   bool _showCollaboratorError = false;
   bool _saving = false;
 
@@ -62,10 +62,6 @@ class _CreateChoreScreenState extends State<CreateChoreScreen> {
         _collaboratorIds.remove(memberId);
       }
       _showCollaboratorError = false;
-      // The approver must stay one of the collaborators.
-      if (!_collaboratorIds.contains(_approverId)) {
-        _approverId = _collaboratorIds.isEmpty ? null : _collaboratorIds.first;
-      }
     });
   }
 
@@ -217,10 +213,8 @@ class _CreateChoreScreenState extends State<CreateChoreScreen> {
                           color: theme.colorScheme.error, fontSize: 12)),
                 ),
               const SizedBox(height: 24),
-              // The key rebuilds the dropdown when the collaborator list
-              // changes, so its options always match the chips above.
+              // Anyone in the household can be the approver.
               DropdownButtonFormField<String>(
-                key: ValueKey(_collaboratorIds.join(',')),
                 isExpanded: true,
                 initialValue: _approverId,
                 decoration: const InputDecoration(
@@ -230,9 +224,13 @@ class _CreateChoreScreenState extends State<CreateChoreScreen> {
                   border: OutlineInputBorder(),
                 ),
                 items: [
-                  for (final id in _collaboratorIds)
+                  for (final member in session.members)
                     DropdownMenuItem(
-                        value: id, child: Text(session.memberName(id))),
+                      value: member.id,
+                      child: Text(member.isInvited
+                          ? '${session.memberName(member.id)} (invited)'
+                          : session.memberName(member.id)),
+                    ),
                 ],
                 onChanged: (value) => setState(() => _approverId = value),
                 validator: (value) =>
