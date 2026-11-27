@@ -1,0 +1,264 @@
+import 'package:flutter/material.dart';
+import 'package:table_calendar/table_calendar.dart';
+
+import '../../../core/app_scope.dart';
+import '../../chores/models/chore.dart';
+import '../../chores/screens/chore_detail_screen.dart';
+import '../../chores/widgets/chore_labels.dart';
+import '../logic/task_calendar.dart';
+
+/// Opens a small calendar over the current screen with the tasks you work
+/// on. It updates by itself when a task is added, changed or approved.
+Future<void> showTaskCalendar(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => const _TaskCalendarDialog(),
+  );
+}
+
+class _TaskCalendarDialog extends StatefulWidget {
+  const _TaskCalendarDialog();
+
+  @override
+  State<_TaskCalendarDialog> createState() => _TaskCalendarDialogState();
+}
+
+class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
+  final DateTime _today = calendarDay(DateTime.now());
+  late DateTime _focusedDay = _today;
+  late DateTime _selectedDay = _today;
+
+  late final DateTime _firstDay = DateTime(_today.year - 1, _today.month, 1);
+  late final DateTime _lastDay = DateTime(_today.year + 2, 12, 31);
+
+  void _openTask(Chore chore) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(
+      builder: (_) => ChoreDetailScreen(choreId: chore.id),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final session = AppScope.session(context);
+    final entries = tasksByDay(
+      session.chores,
+      session.currentMemberId,
+      from: _firstDay,
+      to: _lastDay,
+    );
+    List<CalendarEntry> entriesOn(DateTime day) =>
+        entries[calendarDay(day)] ?? const [];
+    final selected = entriesOn(_selectedDay);
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('My tasks', style: theme.textTheme.titleMedium),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              TableCalendar<CalendarEntry>(
+                firstDay: _firstDay,
+                lastDay: _lastDay,
+                focusedDay: _focusedDay,
+                // Taller rows leave room for the task boxes under each date.
+                rowHeight: 56,
+                daysOfWeekHeight: 20,
+                availableCalendarFormats: const {CalendarFormat.month: 'Month'},
+                startingDayOfWeek: StartingDayOfWeek.sunday,
+                selectedDayPredicate: (day) => isSameDay(day, _selectedDay),
+                eventLoader: entriesOn,
+                onDaySelected: (selectedDay, focusedDay) => setState(() {
+                  _selectedDay = calendarDay(selectedDay);
+                  _focusedDay = focusedDay;
+                }),
+                onPageChanged: (focusedDay) => _focusedDay = focusedDay,
+                headerStyle: HeaderStyle(
+                  formatButtonVisible: false,
+                  titleCentered: true,
+                  titleTextStyle: theme.textTheme.titleSmall!,
+                  headerPadding: const EdgeInsets.symmetric(vertical: 4),
+                ),
+                // Weekends look like every other day (grey looks disabled).
+                daysOfWeekStyle: DaysOfWeekStyle(
+                  weekdayStyle: theme.textTheme.bodySmall!,
+                  weekendStyle: theme.textTheme.bodySmall!,
+                ),
+                calendarStyle: CalendarStyle(
+                  outsideDaysVisible: false,
+                  defaultTextStyle: TextStyle(color: colors.onSurface),
+                  weekendTextStyle: TextStyle(color: colors.onSurface),
+                  todayDecoration: BoxDecoration(
+                    color: colors.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  todayTextStyle: TextStyle(color: colors.onPrimaryContainer),
+                  selectedDecoration: BoxDecoration(
+                    color: colors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                calendarBuilders: CalendarBuilders<CalendarEntry>(
+                  // Tiny boxes with each task's initials, colored by its
+                  // status. Two fit under a date; "+n" shows any more.
+                  markerBuilder: (context, day, dayEntries) {
+                    if (dayEntries.isEmpty) return null;
+                    final extra = dayEntries.length - 2;
+                    return Positioned(
+                      bottom: 2,
+                      left: 2,
+                      right: 2,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 2,
+                        runSpacing: 1,
+                        children: [
+                          for (final entry in dayEntries.take(2))
+                            _TaskBox(
+                              label: taskInitials(entry.chore.title),
+                              color: entry.isUpcomingRepeat
+                                  ? colors.outline
+                                  : statusColor(context, entry.chore),
+                            ),
+                          if (extra > 0)
+                            _TaskBox(label: '+$extra', color: colors.outline),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const Divider(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  dueDateLabel(context, _selectedDay),
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+              const SizedBox(height: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 200),
+                child: selected.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          'No tasks for you on this day.',
+                          style: TextStyle(color: colors.onSurfaceVariant),
+                        ),
+                      )
+                    : ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final entry in selected)
+                            _TaskTile(
+                              entry: entry,
+                              onTap: () => _openTask(entry.chore),
+                            ),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Only tasks you are a collaborator on are shown.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A task in the day's list, with all its details at a glance.
+class _TaskTile extends StatelessWidget {
+  const _TaskTile({required this.entry, required this.onTap});
+
+  final CalendarEntry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.session(context);
+    final chore = entry.chore;
+    final details = [
+      chore.difficulty.label,
+      if (chore.isRepeating) chore.repeat.label,
+      'Approver: ${session.memberName(chore.approverId)}',
+      if (chore.collaboratorIds.length > 1)
+        'With: ${chore.collaboratorIds.where((id) => id != session.currentMemberId).map(session.memberName).join(', ')}',
+      if (chore.notes.isNotEmpty) chore.notes,
+    ];
+    final status = entry.isUpcomingRepeat ? 'Upcoming' : statusLabel(chore);
+    final color = entry.isUpcomingRepeat
+        ? Theme.of(context).colorScheme.outline
+        : statusColor(context, chore);
+
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: Icon(Icons.circle, size: 12, color: color),
+      minLeadingWidth: 12,
+      title: Text(
+        chore.title,
+        style: chore.status == ChoreStatus.completed
+            ? const TextStyle(decoration: TextDecoration.lineThrough)
+            : null,
+      ),
+      subtitle: Text('$status · ${details.join(' · ')}'),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: onTap,
+    );
+  }
+}
+
+/// A very small colored box with a few letters, used inside calendar days.
+class _TaskBox extends StatelessWidget {
+  const _TaskBox({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0.5),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 7.5,
+          fontWeight: FontWeight.w700,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
