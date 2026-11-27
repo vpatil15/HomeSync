@@ -21,8 +21,9 @@ void main() {
 
   final throwsRule = throwsA(isA<ChoreException>());
 
-  test('approver must be one of the collaborators', () {
-    expect(() => newChore(approver: 'sam'), throwsRule);
+  test('any household member can be the approver', () {
+    expect(newChore(approver: 'sam').approverId, 'sam');
+    expect(() => newChore(approver: ''), throwsRule);
     expect(() => newChore(collaborators: []), throwsRule);
   });
 
@@ -51,9 +52,10 @@ void main() {
     expect(sentBack.markedDoneById, isNull);
   });
 
-  test('approver can be changed only to another collaborator', () {
+  test('approver can be changed to anyone in the household', () {
     expect(ChoreRules.changeApprover(newChore(), 'me').approverId, 'me');
-    expect(() => ChoreRules.changeApprover(newChore(), 'sam'), throwsRule);
+    expect(ChoreRules.changeApprover(newChore(), 'sam').approverId, 'sam');
+    expect(() => ChoreRules.changeApprover(newChore(), ''), throwsRule);
   });
 
   test('hand over replaces the collaborator and passes on the approver role',

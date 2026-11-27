@@ -37,13 +37,38 @@ void main() {
     await tester.tap(find.text('Members'));
     await tester.pumpAndSettle();
     expect(find.text('sam@example.com'), findsOneWidget);
-    expect(find.text('Invited · sending email...'), findsNWidgets(2));
+    expect(
+        find.text('Invited · use Share to send the invite'), findsNWidgets(2));
+  });
 
-    // Resending asks the server to email Sam again.
-    await tester.tap(find.byTooltip('Resend invite').last);
+  testWidgets('inviting emails the person; resend from the members list',
+      (tester) async {
+    final setup = householdWithAda();
+    setup.backend.inviteEmails.isConfigured = true;
+    await pumpApp(tester, setup.backend);
+    await openTab(tester, 'Settings');
+    await tester.tap(find.text('Members'));
     await tester.pumpAndSettle();
-    expect(setup.backend.resentInvites, ['sam@example.com']);
-    expect(find.text('Invite sent again to sam@example.com'), findsOneWidget);
+
+    await tester.tap(find.text('Invite'));
+    await tester.pumpAndSettle();
+    await enterField(tester, 'Name', 'Sam');
+    await enterField(tester, 'Email ID', 'sam@example.com');
+    await tester.tap(find.text('Send Invite'));
+    await tester.pumpAndSettle();
+
+    expect(setup.backend.inviteEmails.sentTo, ['sam@example.com']);
+    expect(find.text('Invite sent to sam@example.com'), findsOneWidget);
+    expect(find.text('Invited · email sent'), findsOneWidget);
+
+    // A failed resend is shown on the list and explained.
+    setup.backend.inviteEmails.failWith = 'No connection. The email was not sent.';
+    await tester.tap(find.byTooltip('Invite options').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Resend invite email'));
+    await tester.pumpAndSettle();
+    expect(find.text('No connection. The email was not sent.'), findsOneWidget);
+    expect(find.text('Invited · email not sent, try resend'), findsOneWidget);
   });
 
   testWidgets('owner can cancel an invitation', (tester) async {

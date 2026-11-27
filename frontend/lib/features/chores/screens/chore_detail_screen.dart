@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/app_scope.dart';
 import '../../../core/session.dart';
+import '../../../shared/widgets/confirm_dialog.dart';
 import '../logic/chore_rules.dart';
 import '../models/chore.dart';
 import '../widgets/chore_labels.dart';
@@ -76,6 +77,32 @@ class _ChoreDetail extends StatelessWidget {
     }
   }
 
+  /// Anyone in the household can clear a completed task from the list.
+  Future<void> _delete(BuildContext context) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete this task?',
+      message: '"${chore.title}" will be removed for everyone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    final householdId = AppScope.readSession(context).household!.id;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await AppScope.services(context)
+          .chores
+          .deleteChore(householdId, chore.id);
+      navigator.pop();
+      messenger.showSnackBar(const SnackBar(content: Text('Task deleted')));
+    } on Exception {
+      if (context.mounted) {
+        _showMessage(context, 'Could not delete. Please try again.');
+      }
+    }
+  }
+
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -114,7 +141,10 @@ class _ChoreDetail extends StatelessWidget {
     final newApproverId = await _pickMember(
       context,
       title: 'Choose approver',
-      memberIds: chore.collaboratorIds,
+      // Anyone in the household can approve, not only the collaborators.
+      memberIds: [
+        for (final member in AppScope.readSession(context).members) member.id,
+      ],
       currentId: chore.approverId,
     );
     if (newApproverId == null || !context.mounted) return;
@@ -258,9 +288,13 @@ class _ChoreDetail extends StatelessWidget {
     switch (chore.status) {
       case ChoreStatus.open:
         if (!isCollaborator) {
+          final doers =
+              chore.collaboratorIds.map(session.memberName).join(', ');
           return [
-            const _InfoText(
-                'Only collaborators can mark this task as completed.'),
+            _InfoText(isApprover
+                ? "You're the approver. Once $doers marks this task as "
+                    "completed, you'll see Approve and Send Back here."
+                : 'Only collaborators can mark this task as completed.'),
           ];
         }
         return [
@@ -309,7 +343,17 @@ class _ChoreDetail extends StatelessWidget {
           ),
         ];
       case ChoreStatus.completed:
-        return const [];
+        return [
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: buttonSize,
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Delete Task'),
+            onPressed: () => _delete(context),
+          ),
+        ];
     }
   }
 }

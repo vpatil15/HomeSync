@@ -12,8 +12,10 @@ dependencies:
     sdk: flutter
   geolocator: ^14.1.2
   google_maps_flutter: ^2.19.0
+  http: ^1.6.0
   image_picker: ^1.2.4
   permission_handler: ^13.0.2
+  share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
