@@ -7,3 +7,6 @@
 backend/functions/node_modules/
 backend/functions/.secret.local
 backend/functions/.env.local
+
+# Google Maps API keys
+android/secrets.properties
