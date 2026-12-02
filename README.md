@@ -14,15 +14,40 @@ This is our final project for **CSEN 268** (Group 7).
 
 The app has five tabs along the bottom:
 
-| Tab | What it's for |
-|-----|---------------|
-| 💬 **Bulletin Board** | Chat with your household and post activities |
-| 🛒 **Shopping** | A shared grocery list and nearby stores |
-| ✅ **Chores** | Tasks, who does them, and who checks them off |
-| 💰 **Expenses** | Shared costs, bills, and who owes whom |
-| ⚙️ **Settings** | Your profile, households, reminders and theme |
+| Tab | What it's for | Plan |
+|-----|---------------|------|
+| 💬 **Bulletin Board** | Chat with your household and post activities | Free |
+| 🛒 **Shopping List** | A shared grocery list and nearby stores | ⭐ Premium |
+| ✅ **Chores** | Tasks, who does them, and who checks them off | Free |
+| 💰 **Finances** | Shared costs, bills, and who owes whom | ⭐ Premium |
+| ⚙️ **Settings** | Your profile, households, subscription, reminders and theme | Free |
 
 Everything updates live, so a change on one phone appears on everyone's.
+
+---
+
+## Plans
+
+| | Free | ⭐ Premium |
+|---|:---:|:---:|
+| **Price** | $0 | **$5 USD / month** |
+| Bulletin Board (chat and activities) | ✅ | ✅ |
+| Chores and approvals | ✅ | ✅ |
+| Households and invites | ✅ | ✅ |
+| Chore and bill reminders | ✅ | ✅ |
+| Finances (expenses, bills, receipts, balances) | 🔒 | ✅ |
+| Task Calendar | 🔒 | ✅ |
+| Shopping List and nearby stores | 🔒 | ✅ |
+
+- On the Free plan, Premium screens are **blurred and locked**, with a
+  **Get the Subscription** card that shows the price and what's included.
+  Small lock icons mark the Premium tabs.
+- See or change your plan in **Settings → Subscription**.
+- Each person has their own plan, saved with their account.
+
+> **Note:** Payments aren't set up yet. For now, the **Premium** switch on
+> the Subscription screen turns Premium on or off for free, so all features
+> can be tried out.
 
 ---
 
@@ -65,10 +90,10 @@ Everything updates live, so a change on one phone appears on everyone's.
   it back. A repeating task automatically comes back for its next date.
 - Change the approver, or hand your place on a task to another member.
 - Any member can delete a completed task.
-- **Calendar**: the calendar button shows how many tasks are due today and
+- **Calendar** ⭐: the calendar button shows how many tasks are due today and
   opens a month view with each day's tasks.
 
-### Expenses and bills
+### Finances ⭐ Premium
 - **Add an expense**, pick a category (Groceries, Rent, Utilities,
   Household, Eating out or Other), and split it equally or with custom
   amounts.
@@ -80,11 +105,17 @@ Everything updates live, so a change on one phone appears on everyone's.
 - **Balances** show who owes whom. **Settle up** to record a payment, and
   view or remove past payments in the payment history.
 
-### Shopping
+### Shopping List ⭐ Premium
 - Search for groceries and add them to the household's shared list.
 - Change quantities, remove items and view the cart.
 - A map that uses your location to show nearby stores, and lets you pick
   one. *(Store search is still being improved.)*
+
+### Subscription
+- **Settings → Subscription** shows your plan, the $5 USD / month price,
+  and what's included with Premium and what's always free.
+- A **Premium** switch turns the Premium screens on or off (until payments
+  are added).
 
 ### Reminders
 Reminders are scheduled on your phone, so they're free and work offline.
@@ -105,6 +136,7 @@ Settings.
 ---
 
 ## Coming soon
+- Real payments for the Premium subscription
 - Notifications when someone adds to or buys from the shopping list
 - Better nearby store search
 - Email verification for new accounts
@@ -153,7 +185,7 @@ You'll need Flutter installed, plus Xcode (for iPhone) or Android Studio
 | Folder | What's inside |
 |--------|---------------|
 | `frontend/` | The Flutter app |
-| `frontend/lib/features/` | One folder per part of the app (chores, expenses, shopping, and so on) |
+| `frontend/lib/features/` | One folder per part of the app (chores, expenses, shopping, subscription, and so on) |
 | `frontend/test/` | Automated tests |
 | `backend/` | Firebase security rules, indexes and the invite email script (see [backend/README.md](backend/README.md)) |
 | `docs/` | Setup guides and the roadmap |
