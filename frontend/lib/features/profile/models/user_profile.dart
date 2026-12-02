@@ -55,8 +55,8 @@ class UserProfile {
   }
 }
 
-/// Which reminders the person wants. Saved now; push notifications that use
-/// them are added in the notifications milestone.
+/// Which reminders the person wants. Chore and bill reminders are scheduled
+/// on the phone (see features/notifications).
 class NotificationSettings {
   const NotificationSettings({
     this.choreReminders = true,

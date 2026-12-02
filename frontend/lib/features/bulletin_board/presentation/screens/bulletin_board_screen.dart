@@ -197,25 +197,57 @@ Widget build(BuildContext context) {
           );
         }
 
-        return ListView.separated(
-          padding: const EdgeInsets.all(24),
-          itemCount: messages.length,
-          separatorBuilder: (_, __) =>
-              const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            return MessageCard(
-              // New messages appear at the top, so the key keeps each
-              // card's photo with the right message.
-              key: ValueKey(messages[index].id),
-              message: messages[index],
+        // Messages arrive newest first. The list is reversed, so the newest
+        // sits at the bottom next to the text box, like a chat app.
+        final now = DateTime.now();
+        final items = <Widget>[];
+        for (var i = 0; i < messages.length; i++) {
+          final message = messages[i];
+          final newer = i > 0 ? messages[i - 1] : null;
+          final older = i + 1 < messages.length ? messages[i + 1] : null;
+          final day = message.createdAt ?? now;
+          final startsDay =
+              older == null || !_sameDay(older.createdAt ?? now, day);
+
+          // Several messages in a row from one person are grouped: name on
+          // the first, picture on the last.
+          final startsRun = startsDay || older.authorId != message.authorId;
+          final endsRun = newer == null ||
+              newer.authorId != message.authorId ||
+              !_sameDay(newer.createdAt ?? now, day);
+
+          items.add(Padding(
+            // The key keeps each bubble's photo with the right message.
+            key: ValueKey(message.id),
+            padding: EdgeInsets.only(top: startsRun ? 10 : 2),
+            child: MessageCard(
+              message: message,
               householdId: widget.householdId,
               repository: widget.repository,
-            );
-          },
+              isMine: message.authorId == widget.userId,
+              showName: startsRun,
+              showAvatar: endsRun,
+            ),
+          ));
+          if (startsDay) {
+            items.add(MessageDayDivider(
+              key: ValueKey('day-${day.year}-${day.month}-${day.day}'),
+              label: formatMessageDay(day, now),
+            ));
+          }
+        }
+
+        return ListView(
+          reverse: true,
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          children: items,
         );
       },
     );
   }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   // Activities tab
   Widget _buildActivitiesTab() {
