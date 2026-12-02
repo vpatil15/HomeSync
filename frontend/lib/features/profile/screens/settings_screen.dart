@@ -12,6 +12,8 @@ import '../../household/widgets/invite_actions.dart';
 import '../../household/widgets/invite_member_dialog.dart';
 import '../../household/widgets/pending_invite_card.dart';
 import '../models/user_profile.dart';
+import '../../subscription/premium.dart';
+import '../../subscription/screens/subscription_screen.dart';
 import '../widgets/member_avatar.dart';
 import 'edit_profile_screen.dart';
 
@@ -196,6 +198,21 @@ class SettingsScreen extends StatelessWidget {
             trailing: const Icon(Icons.edit_outlined),
             onTap: () => _open(context, const EditProfileScreen()),
           ),
+        ),
+
+        // ---------- Subscription ----------
+        const _SectionHeader('Subscription'),
+        ListTile(
+          leading: Icon(Icons.workspace_premium,
+              color: profile.isPremium
+                  ? Theme.of(context).colorScheme.primary
+                  : null),
+          title: const Text('Subscription'),
+          subtitle: Text(profile.isPremium
+              ? 'Premium · $premiumPriceLabel'
+              : 'Free plan · Unlock Premium for $premiumPriceLabel'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _open(context, const SubscriptionScreen()),
         ),
 
         // ---------- Household ----------

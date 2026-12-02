@@ -90,6 +90,7 @@ class FirestoreUserRepository implements UserRepository {
         'shoppingUpdates': profile.notifications.shoppingUpdates,
       },
       'themeMode': profile.themeMode.name,
+      'isPremium': profile.isPremium,
     };
   }
 
@@ -111,6 +112,7 @@ class FirestoreUserRepository implements UserRepository {
       ),
       themeMode:
           ThemeMode.values.asNameMap()[data['themeMode']] ?? ThemeMode.system,
+      isPremium: data['isPremium'] as bool? ?? false,
     );
   }
 }
