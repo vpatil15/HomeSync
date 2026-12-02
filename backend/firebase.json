@@ -17,6 +17,17 @@
         "*.test.js",
         "*.local"
       ]
+    },
+    {
+      "source": "notifications",
+      "codebase": "notifications",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.js",
+        "*.local"
+      ]
     }
   ],
   "emulators": {

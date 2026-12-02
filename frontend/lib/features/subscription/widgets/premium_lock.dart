@@ -123,6 +123,12 @@ class PremiumOffer extends StatelessWidget {
                 style: theme.textTheme.titleMedium?.copyWith(
                     color: scheme.primary, fontWeight: FontWeight.w700),
               ),
+              Text(
+                'or $premiumYearlyLabel · $premiumYearlySavings',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,

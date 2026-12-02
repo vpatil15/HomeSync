@@ -85,7 +85,12 @@ class _HouseholdSetupScreenState extends State<HouseholdSetupScreen> {
           IconButton(
             tooltip: 'Log out',
             icon: const Icon(Icons.logout),
-            onPressed: () => AppScope.services(context).auth.logOut(),
+            onPressed: () async {
+              final services = AppScope.services(context);
+              final uid = AppScope.readSession(context).userId;
+              if (uid != null) await services.push.unregister(uid);
+              await services.auth.logOut();
+            },
           ),
         ],
       ),

@@ -15,7 +15,8 @@ void main() {
     // Finances is blurred behind the offer.
     await openTab(tester, 'Finances');
     expect(find.text('Get the Subscription'), findsOneWidget);
-    expect(find.textContaining(r'$5 USD / month'), findsWidgets);
+    expect(find.textContaining(r'$4.99 USD / month'), findsWidgets);
+    expect(find.textContaining(r'$39.99 USD / year'), findsWidgets);
 
     // The calendar is locked too.
     await tester.tap(find.byTooltip('My calendar'));
@@ -43,7 +44,7 @@ void main() {
     await pumpApp(tester, setup.backend);
     await openTab(tester, 'Settings');
 
-    expect(find.text(r'Premium · $5 USD / month'), findsOneWidget);
+    expect(find.text(r'Premium · from $4.99 USD / month'), findsOneWidget);
     await tester.tap(find.text('Subscription').last);
     await tester.pumpAndSettle();
 
@@ -53,7 +54,7 @@ void main() {
     expect(setup.backend.users[setup.adaUid]!.isPremium, isFalse);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text(r'Free plan · Unlock Premium for $5 USD / month'),
+    expect(find.text(r'Free plan · Premium from $4.99 USD / month'),
         findsOneWidget);
   });
 }

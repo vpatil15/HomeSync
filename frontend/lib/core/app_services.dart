@@ -10,7 +10,9 @@ import '../features/household/data/apps_script_invite_email_service.dart';
 import '../features/household/data/firestore_household_repository.dart';
 import '../features/household/data/household_repository.dart';
 import '../features/household/data/invite_email_service.dart';
+import '../features/notifications/data/firebase_push_service.dart';
 import '../features/notifications/data/local_reminder_service.dart';
+import '../features/notifications/data/push_service.dart';
 import '../features/notifications/data/reminder_service.dart';
 import '../features/profile/data/firestore_user_repository.dart';
 import '../features/profile/data/user_repository.dart';
@@ -31,6 +33,7 @@ class AppServices {
     required this.bulletinBoard,
     required this.inviteEmails,
     this.reminders = const NoReminderService(),
+    this.push = const NoPushService(),
   });
 
   factory AppServices.firebase() {
@@ -45,6 +48,7 @@ class AppServices {
       inviteEmails: AppsScriptInviteEmailService(
           scriptUrl: AppConfig.inviteEmailScriptUrl),
       reminders: LocalReminderService(),
+      push: FirebasePushService(),
     );
   }
 
@@ -59,4 +63,7 @@ class AppServices {
 
   /// Chore and bill reminders scheduled on this phone.
   final ReminderService reminders;
+
+  /// Push notifications (Firebase Cloud Messaging) between household members.
+  final PushService push;
 }

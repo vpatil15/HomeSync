@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/app_scope.dart';
@@ -19,8 +18,7 @@ class ShoppingScreen extends StatefulWidget {
 }
 
 class _ShoppingScreenState extends State<ShoppingScreen> {
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   String? _householdId;
   Stream<List<ShoppingItem>>? _itemsStream;
@@ -37,9 +35,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
 
       _itemsStream = householdId == null
           ? null
-          : AppScope.services(context)
-              .shopping
-              .watchShoppingItems(householdId);
+          : AppScope.services(context).shopping.watchShoppingItems(householdId);
     }
   }
 
@@ -82,8 +78,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           name: input.name,
           subtitle: input.subtitle,
           price: input.price,
-          iconCodePoint:
-              Icons.shopping_basket_outlined.codePoint,
+          iconCodePoint: Icons.shopping_basket_outlined.codePoint,
           addedBy: userId,
         );
       } else {
@@ -158,16 +153,14 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext, false),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancel'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.red,
               ),
-              onPressed: () =>
-                  Navigator.pop(dialogContext, true),
+              onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Delete'),
             ),
           ],
@@ -197,9 +190,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   }
 
   void _showCart(List<ShoppingItem> items) {
-    final cartItems = items
-        .where((item) => item.cartCount > 0)
-        .toList();
+    final cartItems = items.where((item) => item.cartCount > 0).toList();
 
     final total = cartItems.fold<double>(
       0,
@@ -240,8 +231,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                 ),
                 const Divider(),
                 Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
                       'Total',
@@ -303,8 +293,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
             );
           }
 
-          if (snapshot.connectionState ==
-                  ConnectionState.waiting &&
+          if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
             return const Center(
               child: CircularProgressIndicator(),
@@ -313,8 +302,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
 
           final items = snapshot.data ?? [];
 
-          final searchText =
-              _searchController.text.toLowerCase();
+          final searchText = _searchController.text.toLowerCase();
 
           final filteredItems = items.where((item) {
             return item.name.toLowerCase().contains(searchText) ||
@@ -364,14 +352,12 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                           color: theme.colorScheme.surface,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color:
-                                theme.colorScheme.outlineVariant,
+                            color: theme.colorScheme.outlineVariant,
                           ),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Padding(
                               padding: const EdgeInsets.all(16),
@@ -386,27 +372,22 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                                       'Nearby Grocery Stores',
                                       style: TextStyle(
                                         fontSize: 16,
-                                        fontWeight:
-                                            FontWeight.w600,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ),
                                   Icon(
                                     Icons.near_me_outlined,
-                                    color:
-                                        theme.colorScheme.primary,
+                                    color: theme.colorScheme.primary,
                                   ),
                                 ],
                               ),
                             ),
-
                             const NearbyStoresMap(
                               height: 180,
                             ),
-
                             Padding(
-                              padding:
-                                  const EdgeInsets.all(12),
+                              padding: const EdgeInsets.all(12),
                               child: SizedBox(
                                 width: double.infinity,
                                 child: OutlinedButton.icon(
@@ -443,8 +424,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                               Icon(
                                 Icons.shopping_basket_outlined,
                                 size: 56,
-                                color: theme.colorScheme
-                                    .onSurfaceVariant,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                               const SizedBox(height: 16),
                               Text(
@@ -452,8 +432,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                                 style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
-                                  color:
-                                      theme.colorScheme.onSurface,
+                                  color: theme.colorScheme.onSurface,
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -461,8 +440,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                                 'Add your first household shopping item.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: theme.colorScheme
-                                      .onSurfaceVariant,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -481,19 +459,15 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                         ...filteredItems.map(
                           (item) => ShoppingItemCard(
                             item: item,
-                            onAdd: () =>
-                                _updateQuantity(item, 1),
-                            onRemove: () =>
-                                _updateQuantity(item, -1),
-                            onEdit: () =>
-                                _showItemDialog(item: item),
+                            onAdd: () => _updateQuantity(item, 1),
+                            onRemove: () => _updateQuantity(item, -1),
+                            onEdit: () => _showItemDialog(item: item),
                             onDelete: () => _deleteItem(item),
                           ),
                         ),
                     ],
                   ),
                 ),
-
                 if (totalItemsInCart > 0)
                   ShoppingCartBar(
                     totalItems: totalItemsInCart,
@@ -505,15 +479,12 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           );
         },
       ),
-
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showItemDialog(),
         icon: const Icon(Icons.add),
         label: const Text('Add Item'),
       ),
-
-      floatingActionButtonLocation:
-          FloatingActionButtonLocation.endFloat,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }
@@ -538,12 +509,10 @@ class _ShoppingItemDialog extends StatefulWidget {
   });
 
   @override
-  State<_ShoppingItemDialog> createState() =>
-      _ShoppingItemDialogState();
+  State<_ShoppingItemDialog> createState() => _ShoppingItemDialogState();
 }
 
-class _ShoppingItemDialogState
-    extends State<_ShoppingItemDialog> {
+class _ShoppingItemDialogState extends State<_ShoppingItemDialog> {
   final _formKey = GlobalKey<FormState>();
 
   late final TextEditingController _nameController;
@@ -565,9 +534,7 @@ class _ShoppingItemDialogState
     );
 
     _priceController = TextEditingController(
-      text: item == null
-          ? ''
-          : item.price.toStringAsFixed(2),
+      text: item == null ? '' : item.price.toStringAsFixed(2),
     );
   }
 
@@ -616,8 +583,7 @@ class _ShoppingItemDialogState
                   hintText: 'e.g. Whole milk',
                 ),
                 validator: (value) {
-                  if (value == null ||
-                      value.trim().isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Please enter an item name';
                   }
 
@@ -635,8 +601,7 @@ class _ShoppingItemDialogState
               const SizedBox(height: 12),
               TextFormField(
                 controller: _priceController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(
+                keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
                 decoration: const InputDecoration(

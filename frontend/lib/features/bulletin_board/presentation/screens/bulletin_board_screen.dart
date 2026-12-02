@@ -28,16 +28,13 @@ class BulletinBoardScreen extends StatefulWidget {
     required this.userId,
     required this.userName,
     BulletinBoardRepository? repository,
-  }) : repository =
-           repository ?? FirebaseBulletinBoardRepository();
+  }) : repository = repository ?? FirebaseBulletinBoardRepository();
 
   @override
-  State<BulletinBoardScreen> createState() =>
-      _BulletinBoardScreenState();
+  State<BulletinBoardScreen> createState() => _BulletinBoardScreenState();
 }
 
-class _BulletinBoardScreenState
-    extends State<BulletinBoardScreen>
+class _BulletinBoardScreenState extends State<BulletinBoardScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
 
@@ -78,19 +75,19 @@ class _BulletinBoardScreenState
   }
 
   Future<void> _sendMessage(String message, Uint8List? photo) async {
-  debugPrint('HOUSEHOLD ID: ${widget.householdId}');
-  debugPrint('USER ID: ${widget.userId}');
-  debugPrint('USER NAME: ${widget.userName}');
-  debugPrint('MESSAGE: $message');
+    debugPrint('HOUSEHOLD ID: ${widget.householdId}');
+    debugPrint('USER ID: ${widget.userId}');
+    debugPrint('USER NAME: ${widget.userName}');
+    debugPrint('MESSAGE: $message');
 
-  await widget.repository.sendMessage(
-    householdId: widget.householdId,
-    text: message,
-    authorId: widget.userId,
-    authorName: widget.userName,
-    photo: photo,
-  );
-}
+    await widget.repository.sendMessage(
+      householdId: widget.householdId,
+      text: message,
+      authorId: widget.userId,
+      authorName: widget.userName,
+      photo: photo,
+    );
+  }
 
   // Open activity creation dialog
   void _showCreateActivityDialog() {
@@ -112,56 +109,50 @@ class _BulletinBoardScreenState
     );
   }
 
-  
   @override
-Widget build(BuildContext context) {
-  return Scaffold(
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    body: SafeArea(
-      child: Column(
-        children: [
-          const HouseholdBanner(),
-
-          Row(
-            children: [
-              Expanded(
-                child: BulletinTabs(
-                  controller: _tabController,
-                ),
-              ),
-
-              if (_tabController.index == 1)
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: IconButton(
-                    onPressed: _showCreateActivityDialog,
-                    icon: const Icon(Icons.add),
-                    tooltip: 'Add Activity',
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const HouseholdBanner(),
+            Row(
+              children: [
+                Expanded(
+                  child: BulletinTabs(
+                    controller: _tabController,
                   ),
                 ),
-            ],
-          ),
-
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildMessagesTab(),
-                _buildActivitiesTab(),
+                if (_tabController.index == 1)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: IconButton(
+                      onPressed: _showCreateActivityDialog,
+                      icon: const Icon(Icons.add),
+                      tooltip: 'Add Activity',
+                    ),
+                  ),
               ],
             ),
-          ),
-
-          if (_tabController.index == 0)
-            MessageComposer(
-              onSend: _sendMessage,
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildMessagesTab(),
+                  _buildActivitiesTab(),
+                ],
+              ),
             ),
-        ],
+            if (_tabController.index == 0)
+              MessageComposer(
+                onSend: _sendMessage,
+              ),
+          ],
+        ),
       ),
-    ),
-  );
-}
-
+    );
+  }
 
   // Messages tab
   Widget _buildMessagesTab() {
@@ -176,8 +167,7 @@ Widget build(BuildContext context) {
           );
         }
 
-        if (snapshot.connectionState ==
-                ConnectionState.waiting &&
+        if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Center(
             child: CircularProgressIndicator(),
@@ -262,8 +252,7 @@ Widget build(BuildContext context) {
           );
         }
 
-        if (snapshot.connectionState ==
-                ConnectionState.waiting &&
+        if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Center(
             child: CircularProgressIndicator(),
@@ -286,8 +275,7 @@ Widget build(BuildContext context) {
         return ListView.separated(
           padding: const EdgeInsets.all(24),
           itemCount: activities.length,
-          separatorBuilder: (_, __) =>
-              const SizedBox(height: 12),
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             return ActivityCard(
               activity: activities[index],

@@ -30,7 +30,7 @@ Everything updates live, so a change on one phone appears on everyone's.
 
 | | Free | ⭐ Premium |
 |---|:---:|:---:|
-| **Price** | $0 | **$5 USD / month** |
+| **Price** | $0 | **$4.99 USD / month** or **$39.99 USD / year** (save 33%) |
 | Bulletin Board (chat and activities) | ✅ | ✅ |
 | Chores and approvals | ✅ | ✅ |
 | Households and invites | ✅ | ✅ |
@@ -112,7 +112,7 @@ Everything updates live, so a change on one phone appears on everyone's.
   one. *(Store search is still being improved.)*
 
 ### Subscription
-- **Settings → Subscription** shows your plan, the $5 USD / month price,
+- **Settings → Subscription** shows your plan, the prices ($4.99 USD / month or $39.99 USD / year),
   and what's included with Premium and what's always free.
 - A **Premium** switch turns the Premium screens on or off (until payments
   are added).
@@ -133,11 +133,25 @@ The app asks for permission to send notifications the first time you turn
 reminders on. If you said no before, it offers a shortcut to your phone's
 Settings.
 
+### Push notifications
+Sent with **Firebase Cloud Messaging**, so your housemates hear about
+changes as they happen:
+
+- A new **Bulletin Board message**.
+- A **new task** you're working on, a task **waiting for your approval**,
+  and your task being **approved**.
+- A new **bill or expense** shared with you.
+- A new **shopping list item** (if Shopping list updates is on).
+
+Cloud Functions on Firebase watch the household's data and send these, so
+the app never sends notifications itself. The switches in **Settings**
+decide which ones you get. See
+[backend/functions/README.md](backend/functions/README.md) for setup.
+
 ---
 
 ## Coming soon
 - Real payments for the Premium subscription
-- Notifications when someone adds to or buys from the shopping list
 - Better nearby store search
 - Email verification for new accounts
 
@@ -176,6 +190,7 @@ You'll need Flutter installed, plus Xcode (for iPhone) or Android Studio
 | Cloud Firestore | Saving and syncing household data and photos |
 | Google Apps Script | Sending invite emails for free |
 | Google Maps and Places | The map and nearby stores |
+| Firebase Cloud Messaging and Cloud Functions | Push notifications between housemates |
 | flutter_local_notifications | Chore and bill reminders |
 
 ---

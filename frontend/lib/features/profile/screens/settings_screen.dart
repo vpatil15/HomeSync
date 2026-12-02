@@ -143,8 +143,12 @@ class SettingsScreen extends StatelessWidget {
       confirmLabel: 'Log Out',
     );
     if (confirmed && context.mounted) {
+      final services = AppScope.services(context);
+      final uid = AppScope.readSession(context).userId;
+      // This phone stops getting the person's notifications.
+      if (uid != null) await services.push.unregister(uid);
       // AuthGate shows the login screen once this finishes.
-      await AppScope.services(context).auth.logOut();
+      await services.auth.logOut();
     }
   }
 
@@ -209,8 +213,8 @@ class SettingsScreen extends StatelessWidget {
                   : null),
           title: const Text('Subscription'),
           subtitle: Text(profile.isPremium
-              ? 'Premium · $premiumPriceLabel'
-              : 'Free plan · Unlock Premium for $premiumPriceLabel'),
+              ? 'Premium · from $premiumPriceLabel'
+              : 'Free plan · Premium from $premiumPriceLabel'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _open(context, const SubscriptionScreen()),
         ),
@@ -270,7 +274,8 @@ class SettingsScreen extends StatelessWidget {
         SwitchListTile(
           secondary: const Icon(Icons.receipt_long_outlined),
           title: const Text('Bill reminders'),
-          subtitle: const Text('The day before, on the due date, and if overdue'),
+          subtitle:
+              const Text('The day before, on the due date, and if overdue'),
           value: notifications.billReminders,
           onChanged: (value) => _setReminders(context, profile,
               notifications.copyWith(billReminders: value), value),

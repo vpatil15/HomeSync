@@ -67,7 +67,7 @@ class SubscriptionScreen extends StatelessWidget {
                 Text.rich(
                   TextSpan(children: [
                     TextSpan(
-                      text: premiumPrice,
+                      text: premiumMonthlyPrice,
                       style: theme.textTheme.displaySmall?.copyWith(
                           color: scheme.onPrimary,
                           fontWeight: FontWeight.w800),
@@ -78,6 +78,11 @@ class SubscriptionScreen extends StatelessWidget {
                           ?.copyWith(color: scheme.onPrimary),
                     ),
                   ]),
+                ),
+                Text(
+                  'or $premiumYearlyLabel · $premiumYearlySavings',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                      color: scheme.onPrimary, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
                 Text(

@@ -15,7 +15,7 @@ First-time setup is in [../docs/FIREBASE_SETUP.md](../docs/FIREBASE_SETUP.md).
 
 | Path | What it holds | Who can read / write |
 | --- | --- | --- |
-| `users/{uid}` | Name, email, date of birth, `householdId`, notification and theme settings | Only that person |
+| `users/{uid}` | Name, email, date of birth, `householdId`, notification and theme settings, `isPremium`, `fcmTokens` (this person's phones, for push notifications) | Only that person |
 | `households/{id}` | Household name, `ownerId`, address | Active members |
 | `households/{id}/members/{email}` | Name, email, `status` (`invited` / `active`), `role` (`owner` / `member`), `uid` | Active members; the invited person can read and accept their own |
 | `households/{id}/chores/{choreId}` | Title, due date, repeat, difficulty, collaborators, approver, status | Active members |

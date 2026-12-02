@@ -10,11 +10,15 @@ import '../../../core/app_scope.dart';
 import '../../chores/models/chore.dart';
 import '../../chores/screens/chore_detail_screen.dart';
 import '../../chores/widgets/chore_labels.dart';
+import '../../expenses/logic/finance_rules.dart';
+import '../../expenses/screens/bill_detail_screen.dart';
+import '../../expenses/widgets/finance_labels.dart';
+import '../../../shared/utils/money.dart';
 import '../logic/task_calendar.dart';
 
 /// Opens a small calendar over the current screen with the tasks you work
-/// on. It updates by itself when a task is added, changed or approved.
-/// Opens the calendar. Without Premium it shows blurred, with the offer.
+/// on and the unpaid bills you share. It updates by itself when a task or
+/// bill changes. Without Premium it shows blurred, with the offer.
 Future<void> showTaskCalendar(BuildContext context) {
   return showDialog<void>(
     context: context,
@@ -75,6 +79,14 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
     ));
   }
 
+  void _openBill(BillCalendarEntry entry) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(
+      builder: (_) => BillDetailScreen(billId: entry.bill.id),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -86,8 +98,17 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
       from: _firstDay,
       to: _lastDay,
     );
-    List<CalendarEntry> entriesOn(DateTime day) =>
-        entries[calendarDay(day)] ?? const [];
+    final bills = billsByDay(
+      session.bills,
+      session.currentMemberId,
+      from: _firstDay,
+      to: _lastDay,
+    );
+    // Tasks first, then bills.
+    List<Object> entriesOn(DateTime day) => [
+          ...?entries[calendarDay(day)],
+          ...?bills[calendarDay(day)],
+        ];
     final selected = entriesOn(_selectedDay);
 
     return Dialog(
@@ -104,7 +125,8 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
                 children: [
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text('My tasks', style: theme.textTheme.titleMedium),
+                    child: Text('My tasks and bills',
+                        style: theme.textTheme.titleMedium),
                   ),
                   IconButton(
                     tooltip: 'Close',
@@ -113,7 +135,7 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
                   ),
                 ],
               ),
-              TableCalendar<CalendarEntry>(
+              TableCalendar<Object>(
                 firstDay: _firstDay,
                 lastDay: _lastDay,
                 focusedDay: _focusedDay,
@@ -154,9 +176,10 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
                     shape: BoxShape.circle,
                   ),
                 ),
-                calendarBuilders: CalendarBuilders<CalendarEntry>(
-                  // Tiny boxes with each task's initials, colored by its
-                  // status. Two fit under a date; "+n" shows any more.
+                calendarBuilders: CalendarBuilders<Object>(
+                  // Tiny boxes with each task's initials (colored by its
+                  // status) and "\$" for bills. Two fit under a date; "+n"
+                  // shows any more.
                   markerBuilder: (context, day, dayEntries) {
                     if (dayEntries.isEmpty) return null;
                     final extra = dayEntries.length - 2;
@@ -170,12 +193,18 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
                         runSpacing: 1,
                         children: [
                           for (final entry in dayEntries.take(2))
-                            _TaskBox(
-                              label: taskInitials(entry.chore.title),
-                              color: entry.isUpcomingRepeat
-                                  ? colors.outline
-                                  : statusColor(context, entry.chore),
-                            ),
+                            if (entry is CalendarEntry)
+                              _TaskBox(
+                                label: taskInitials(entry.chore.title),
+                                color: entry.isUpcomingRepeat
+                                    ? colors.outline
+                                    : statusColor(context, entry.chore),
+                              )
+                            else if (entry is BillCalendarEntry)
+                              _TaskBox(
+                                label: r'$',
+                                color: _billColor(context, entry),
+                              ),
                           if (extra > 0)
                             _TaskBox(label: '+$extra', color: colors.outline),
                         ],
@@ -199,7 +228,7 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
                     ? Padding(
                         padding: const EdgeInsets.all(8),
                         child: Text(
-                          'No tasks for you on this day.',
+                          'Nothing due for you on this day.',
                           style: TextStyle(color: colors.onSurfaceVariant),
                         ),
                       )
@@ -207,16 +236,22 @@ class _TaskCalendarDialogState extends State<_TaskCalendarDialog> {
                         shrinkWrap: true,
                         children: [
                           for (final entry in selected)
-                            _TaskTile(
-                              entry: entry,
-                              onTap: () => _openTask(entry.chore),
-                            ),
+                            if (entry is CalendarEntry)
+                              _TaskTile(
+                                entry: entry,
+                                onTap: () => _openTask(entry.chore),
+                              )
+                            else if (entry is BillCalendarEntry)
+                              _BillTile(
+                                entry: entry,
+                                onTap: () => _openBill(entry),
+                              ),
                         ],
                       ),
               ),
               const SizedBox(height: 8),
               Text(
-                'Only tasks you are a collaborator on are shown.',
+                'Only your tasks and the bills you share are shown.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: colors.onSurfaceVariant),
@@ -264,6 +299,53 @@ class _TaskTile extends StatelessWidget {
             ? const TextStyle(decoration: TextDecoration.lineThrough)
             : null,
       ),
+      subtitle: Text('$status · ${details.join(' · ')}'),
+      trailing: const Icon(Icons.chevron_right, size: 20),
+      onTap: onTap,
+    );
+  }
+}
+
+/// Red when overdue, amber when due, grey for a later repeat.
+Color _billColor(BuildContext context, BillCalendarEntry entry) {
+  if (entry.isUpcomingRepeat) return Theme.of(context).colorScheme.outline;
+  if (entry.bill.isOverdue) return Theme.of(context).colorScheme.error;
+  return Colors.amber.shade800;
+}
+
+/// A bill in the day's list: amount, my share and how often it repeats.
+class _BillTile extends StatelessWidget {
+  const _BillTile({required this.entry, required this.onTap});
+
+  final BillCalendarEntry entry;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.session(context);
+    final bill = entry.bill;
+    final myShare = FinanceRules.splitEqually(
+            bill.amountCents, bill.splitBetweenIds)[session.currentMemberId] ??
+        0;
+    final status = entry.isUpcomingRepeat
+        ? 'Upcoming'
+        : bill.isOverdue
+            ? 'Overdue'
+            : 'Bill due';
+    final details = [
+      formatCents(bill.amountCents),
+      if (bill.splitBetweenIds.length > 1)
+        'Your share ${formatCents(myShare)}',
+      if (bill.isRepeating) bill.repeat.label,
+    ];
+
+    return ListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: Icon(categoryIcon(bill.category),
+          size: 18, color: _billColor(context, entry)),
+      minLeadingWidth: 12,
+      title: Text(bill.name),
       subtitle: Text('$status · ${details.join(' · ')}'),
       trailing: const Icon(Icons.chevron_right, size: 20),
       onTap: onTap,

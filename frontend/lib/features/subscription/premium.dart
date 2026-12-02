@@ -4,8 +4,13 @@ import 'package:flutter/material.dart';
 ///
 /// Payments are future work. For now Premium is turned on or off with a
 /// switch on the Subscription screen in Settings.
-const premiumPrice = r'$5';
-const premiumPriceLabel = r'$5 USD / month';
+const premiumMonthlyPrice = r'$4.99';
+const premiumYearlyPrice = r'$39.99';
+const premiumPriceLabel = r'$4.99 USD / month';
+const premiumYearlyLabel = r'$39.99 USD / year';
+
+/// How much cheaper the yearly plan is than 12 months ($59.88).
+const premiumYearlySavings = 'Save 33%';
 
 /// The parts of the app that need Premium.
 enum PremiumFeature {

@@ -20,6 +20,7 @@ import 'package:homesync/features/profile/data/user_repository.dart';
 import 'package:homesync/features/profile/models/user_profile.dart';
 import 'package:homesync/features/shopping/data/shopping_repository.dart';
 import 'package:homesync/features/shopping/models/shopping_item.dart';
+import 'package:homesync/features/notifications/data/push_service.dart';
 import 'package:homesync/shared/utils/email.dart';
 
 /// An in-memory stand-in for Firebase, so tests run fast and offline.
@@ -58,7 +59,11 @@ class FakeBackend {
     shopping: _FakeShopping(),
     bulletinBoard: _FakeBulletinBoard(),
     inviteEmails: inviteEmails,
+    push: push,
   );
+
+  /// Pretend push notifications: records what would be sent.
+  final FakePush push = FakePush();
 
   /// Pretend email sender. Tests can turn it on, or make it fail.
   final FakeInviteEmails inviteEmails = FakeInviteEmails();
@@ -681,4 +686,17 @@ class FakeInviteEmails implements InviteEmailService {
     if (failWith != null) throw InviteEmailException(failWith!);
     sentTo.add(memberId);
   }
+}
+
+/// Records which phones were signed up for push notifications.
+class FakePush implements PushService {
+  final List<String> registered = [];
+  final List<String> unregistered = [];
+
+  @override
+  Future<void> register(String uid) async => registered.add(uid);
+
+  @override
+  Future<void> unregister(String uid) async => unregistered.add(uid);
+
 }

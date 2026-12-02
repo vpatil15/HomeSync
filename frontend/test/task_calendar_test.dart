@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:homesync/features/calendar/logic/task_calendar.dart';
 import 'package:homesync/features/chores/models/chore.dart';
+import 'package:homesync/features/expenses/models/bill.dart';
+import 'package:homesync/features/expenses/models/expense.dart';
 
 import 'helpers.dart';
 
@@ -21,6 +23,25 @@ Chore chore(
     collaboratorIds: people,
     approverId: people.first,
     status: status,
+  );
+}
+
+Bill bill(
+  String name, {
+  required DateTime due,
+  List<String> people = const ['ada@example.com', 'alex@example.com'],
+  BillRepeat repeat = BillRepeat.never,
+  bool paid = false,
+}) {
+  return Bill(
+    id: name,
+    name: name,
+    amountCents: 12000,
+    dueDate: due,
+    repeat: repeat,
+    category: ExpenseCategory.utilities,
+    splitBetweenIds: people,
+    isPaid: paid,
   );
 }
 
@@ -69,6 +90,27 @@ void main() {
     expect(done.keys, [DateTime(2027, 1, 4)]);
   });
 
+  test('unpaid bills I share appear on their due days', () {
+    final days = billsByDay(
+      [
+        bill('Wi-Fi', due: DateTime(2027, 1, 10), repeat: BillRepeat.monthly),
+        bill('Old rent', due: DateTime(2027, 1, 3), paid: true),
+        bill('Alex gym', due: DateTime(2027, 1, 10), people: ['alex@x.com']),
+      ],
+      'ada@example.com',
+      from: jan1,
+      to: DateTime(2027, 3, 31),
+    );
+    expect(days.keys, [
+      DateTime(2027, 1, 10),
+      DateTime(2027, 2, 10),
+      DateTime(2027, 3, 10),
+    ]);
+    expect(days[DateTime(2027, 1, 10)]!.single.bill.name, 'Wi-Fi');
+    expect(days[DateTime(2027, 1, 10)]!.single.isUpcomingRepeat, isFalse);
+    expect(days[DateTime(2027, 2, 10)]!.single.isUpcomingRepeat, isTrue);
+  });
+
   testWidgets('the calendar button shows only my tasks for today',
       (tester) async {
     final setup = householdWithAda();
@@ -83,7 +125,7 @@ void main() {
     await tester.tap(find.byTooltip('My calendar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('My tasks'), findsOneWidget);
+    expect(find.text('My tasks and bills'), findsOneWidget);
     expect(find.text('Water plants'), findsOneWidget);
     expect(find.text('Alex task'), findsNothing);
 
@@ -91,5 +133,24 @@ void main() {
     await tester.tap(find.text('Water plants'));
     await tester.pumpAndSettle();
     expect(find.text('Task Details'), findsOneWidget);
+  });
+
+  testWidgets('bills I share show in the calendar and open their details',
+      (tester) async {
+    final setup = householdWithAda();
+    setup.backend.bills[setup.householdId] = {
+      'b1': bill('Electricity', due: DateTime.now()),
+    };
+    await pumpApp(tester, setup.backend);
+
+    await tester.tap(find.byTooltip('My calendar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Electricity'), findsOneWidget);
+    expect(find.textContaining(r'Your share $60.00'), findsOneWidget);
+
+    await tester.tap(find.text('Electricity'));
+    await tester.pumpAndSettle();
+    expect(find.text('My tasks and bills'), findsNothing);
+    expect(find.text('Electricity'), findsWidgets);
   });
 }

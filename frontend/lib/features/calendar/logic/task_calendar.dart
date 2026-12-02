@@ -1,4 +1,5 @@
 import '../../chores/models/chore.dart';
+import '../../expenses/models/bill.dart';
 
 /// One task on one day of the calendar.
 class CalendarEntry {
@@ -69,6 +70,59 @@ Map<DateTime, List<CalendarEntry>> tasksByDay(
 
   for (final entries in days.values) {
     entries.sort((a, b) => a.chore.title.compareTo(b.chore.title));
+  }
+  return days;
+}
+
+/// One unpaid bill on one day of the calendar.
+class BillCalendarEntry {
+  const BillCalendarEntry({required this.bill, required this.day});
+
+  final Bill bill;
+
+  /// The day it is due. For repeating bills this can be a later date than
+  /// [Bill.dueDate].
+  final DateTime day;
+
+  /// True for the future dates of a repeating bill (it moves there once the
+  /// current one is paid).
+  bool get isUpcomingRepeat => !_sameDay(day, bill.dueDate);
+}
+
+/// The unpaid bills [memberId] shares, grouped by the day they are due, from
+/// [from] to [to]. Repeating bills also show on their next due dates.
+Map<DateTime, List<BillCalendarEntry>> billsByDay(
+  List<Bill> bills,
+  String memberId, {
+  required DateTime from,
+  required DateTime to,
+}) {
+  final start = calendarDay(from);
+  final end = calendarDay(to);
+  final days = <DateTime, List<BillCalendarEntry>>{};
+
+  void add(Bill bill, DateTime day) {
+    final key = calendarDay(day);
+    if (key.isBefore(start) || key.isAfter(end)) return;
+    days
+        .putIfAbsent(key, () => [])
+        .add(BillCalendarEntry(bill: bill, day: key));
+  }
+
+  for (final bill in bills) {
+    if (bill.isPaid || !bill.splitBetweenIds.contains(memberId)) continue;
+    add(bill, bill.dueDate);
+    if (!bill.isRepeating) continue;
+    var next = bill;
+    for (var i = 0; i < 400; i++) {
+      next = next.copyWith(dueDate: next.nextDueDate());
+      if (calendarDay(next.dueDate).isAfter(end)) break;
+      add(bill, next.dueDate);
+    }
+  }
+
+  for (final entries in days.values) {
+    entries.sort((a, b) => a.bill.name.compareTo(b.bill.name));
   }
   return days;
 }
