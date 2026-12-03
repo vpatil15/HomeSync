@@ -10,6 +10,8 @@ import '../features/household/data/apps_script_invite_email_service.dart';
 import '../features/household/data/firestore_household_repository.dart';
 import '../features/household/data/household_repository.dart';
 import '../features/household/data/invite_email_service.dart';
+import '../features/notifications/data/local_reminder_service.dart';
+import '../features/notifications/data/reminder_service.dart';
 import '../features/profile/data/firestore_user_repository.dart';
 import '../features/profile/data/user_repository.dart';
 import '../features/shopping/data/shopping_repository.dart';
@@ -28,6 +30,7 @@ class AppServices {
     required this.shopping,
     required this.bulletinBoard,
     required this.inviteEmails,
+    this.reminders = const NoReminderService(),
   });
 
   factory AppServices.firebase() {
@@ -41,6 +44,7 @@ class AppServices {
       bulletinBoard: FirebaseBulletinBoardRepository(),
       inviteEmails: AppsScriptInviteEmailService(
           scriptUrl: AppConfig.inviteEmailScriptUrl),
+      reminders: LocalReminderService(),
     );
   }
 
@@ -52,4 +56,7 @@ class AppServices {
   final ShoppingRepository shopping;
   final BulletinBoardRepository bulletinBoard;
   final InviteEmailService inviteEmails;
+
+  /// Chore and bill reminders scheduled on this phone.
+  final ReminderService reminders;
 }

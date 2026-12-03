@@ -1,6 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:geolocator/geolocator.dart';
+
+import '../../models/store.dart';
+import '../../services/google_places_service.dart';
 
 class NearbyStoresMap extends StatefulWidget {
   final double height;
@@ -24,9 +28,35 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
     zoom: 12,
   );
 
+  final GooglePlacesService _placesService = GooglePlacesService();
+
   bool _hasLocationPermission = false;
   bool _loadingLocation = true;
+  bool _loadingStores = false;
+
+  Position? _userPosition;
+  List<Store> _stores = [];
+
   String? _locationMessage;
+  String? _storeMessage;
+
+  Set<Marker> get _markers {
+    return _stores.map((store) {
+      return Marker(
+        markerId: MarkerId(
+          store.placeId.isNotEmpty ? store.placeId : store.id,
+        ),
+        position: LatLng(
+          store.latitude,
+          store.longitude,
+        ),
+        infoWindow: InfoWindow(
+          title: store.name,
+          snippet: store.address,
+        ),
+      );
+    }).toSet();
+  }
 
   @override
   void initState() {
@@ -51,29 +81,26 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
         permission = await Geolocator.requestPermission();
       }
 
-      if (permission == LocationPermission.denied) {
-        _setLocationMessage('Location permission was denied.');
-        return;
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        _setLocationMessage(
-          'Enable location permission in your device settings.',
-        );
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        _setLocationMessage('Location permission was not granted.');
         return;
       }
 
       final position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
         ),
       );
 
       if (!mounted) return;
 
       setState(() {
+        _userPosition = position;
         _hasLocationPermission = true;
         _loadingLocation = false;
+        _loadingStores = true;
         _locationMessage = null;
       });
 
@@ -83,8 +110,39 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
           13,
         ),
       );
+
+      await _loadNearbyStores(position);
     } catch (error) {
       _setLocationMessage('Could not retrieve your location.');
+    }
+  }
+
+  Future<void> _loadNearbyStores(Position position) async {
+    try {
+      final stores = await _placesService.searchNearbyStores(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        radius: 5000,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _stores = stores;
+        _loadingStores = false;
+        _storeMessage = stores.isEmpty
+            ? 'No nearby grocery stores were found.'
+            : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _loadingStores = false;
+        _storeMessage = 'Could not load nearby stores.';
+      });
+
+      debugPrint('Nearby store search error: $error');
     }
   }
 
@@ -93,6 +151,7 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
 
     setState(() {
       _loadingLocation = false;
+      _loadingStores = false;
       _locationMessage = message;
     });
   }
@@ -107,7 +166,20 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
             initialCameraPosition: _defaultPosition,
             onMapCreated: (controller) {
               _mapController = controller;
+
+              if (_userPosition != null) {
+                controller.animateCamera(
+                  CameraUpdate.newLatLngZoom(
+                    LatLng(
+                      _userPosition!.latitude,
+                      _userPosition!.longitude,
+                    ),
+                    13,
+                  ),
+                );
+              }
             },
+            markers: _markers,
             myLocationEnabled: _hasLocationPermission,
             myLocationButtonEnabled:
                 widget.interactive && _hasLocationPermission,
@@ -120,7 +192,7 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
             mapToolbarEnabled: false,
           ),
 
-          if (_loadingLocation)
+          if (_loadingLocation || _loadingStores)
             const Positioned(
               top: 12,
               right: 12,
@@ -138,7 +210,27 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
               ),
             ),
 
-          if (_locationMessage != null)
+          if (_stores.isNotEmpty)
+            Positioned(
+              top: 12,
+              left: 12,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  child: Text(
+                    '${_stores.length} nearby stores',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          if (_locationMessage != null || _storeMessage != null)
             Positioned(
               left: 12,
               right: 12,
@@ -147,7 +239,7 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Text(
-                    _locationMessage!,
+                    _locationMessage ?? _storeMessage!,
                     textAlign: TextAlign.center,
                   ),
                 ),

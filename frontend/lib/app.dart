@@ -4,6 +4,7 @@ import 'core/app_scope.dart';
 import 'core/app_services.dart';
 import 'core/session.dart';
 import 'features/auth/screens/auth_gate.dart';
+import 'features/notifications/logic/reminder_sync.dart';
 
 class HomeSyncApp extends StatefulWidget {
   const HomeSyncApp({super.key, required this.services});
@@ -16,9 +17,18 @@ class HomeSyncApp extends StatefulWidget {
 
 class _HomeSyncAppState extends State<HomeSyncApp> {
   late final Session _session = Session(widget.services);
+  late final ReminderSync _reminders =
+      ReminderSync(_session, widget.services.reminders);
+
+  @override
+  void initState() {
+    super.initState();
+    _reminders; // Starts keeping reminders up to date.
+  }
 
   @override
   void dispose() {
+    _reminders.dispose();
     _session.dispose();
     super.dispose();
   }

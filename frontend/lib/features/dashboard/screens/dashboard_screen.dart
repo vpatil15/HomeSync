@@ -10,6 +10,8 @@ import '../../chores/models/chore.dart';
 import '../../chores/screens/chores_screen.dart';
 import '../../expenses/screens/expenses_screen.dart';
 import '../../profile/screens/settings_screen.dart';
+import '../../subscription/premium.dart';
+import '../../subscription/widgets/premium_lock.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -28,6 +30,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     'Finances',
     'Settings',
   ];
+
+  /// Shopping List and Finances need Premium.
+  static const _lockedTabs = {1, 3};
 
   final List<IconData> _screenIcons = const [
     Icons.chat_bubble_outline,
@@ -61,9 +66,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           userName: profile.firstName,
           repository: AppScope.services(context).bulletinBoard,
         ),
-        const ShoppingScreen(),
+        const PremiumLock(
+            feature: PremiumFeature.shopping, child: ShoppingScreen()),
         const ChoresScreen(),
-        const FinancesScreen(),
+        const PremiumLock(
+            feature: PremiumFeature.finances, child: FinancesScreen()),
         const SettingsScreen(),
       ];
 
@@ -99,7 +106,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   AppScope.session(context)
                       .invites
                       .any((invite) => !invite.alreadyJoined),
-              child: Icon(_screenIcons[index]),
+              child: _lockedTabs.contains(index) && !hasPremium(context)
+                  // A small lock on Premium tabs for Free members.
+                  ? Badge(
+                      backgroundColor: Colors.transparent,
+                      offset: const Offset(6, -4),
+                      label: Icon(Icons.lock, size: 11,
+                          color: theme.colorScheme.onSurfaceVariant),
+                      child: Icon(_screenIcons[index]),
+                    )
+                  : Icon(_screenIcons[index]),
             ),
             label: _screenTitles[index],
           ),
@@ -132,7 +148,9 @@ class _CalendarButton extends StatelessWidget {
       icon: Badge(
         isLabelVisible: dueToday > 0,
         label: Text('$dueToday'),
-        child: const Icon(Icons.calendar_month_outlined),
+        child: Icon(hasPremium(context)
+            ? Icons.calendar_month_outlined
+            : Icons.lock_clock_outlined),
       ),
       onPressed: () => showTaskCalendar(context),
     );

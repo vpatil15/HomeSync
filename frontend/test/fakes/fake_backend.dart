@@ -89,6 +89,7 @@ class FakeBackend {
     String lastName = 'Tester',
     required String email,
     String password = 'secret1',
+    bool premium = true,
   }) {
     final uid = newId('uid');
     accounts[normalizeEmail(email)] = (uid: uid, password: password);
@@ -98,6 +99,7 @@ class FakeBackend {
       lastName: lastName,
       email: normalizeEmail(email),
       dateOfBirth: DateTime(2000, 1, 1),
+      isPremium: premium,
     );
     return uid;
   }

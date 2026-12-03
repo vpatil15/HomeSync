@@ -1,4 +1,9 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+
+import '../../subscription/premium.dart';
+import '../../subscription/widgets/premium_lock.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../../../core/app_scope.dart';
@@ -9,10 +14,41 @@ import '../logic/task_calendar.dart';
 
 /// Opens a small calendar over the current screen with the tasks you work
 /// on. It updates by itself when a task is added, changed or approved.
+/// Opens the calendar. Without Premium it shows blurred, with the offer.
 Future<void> showTaskCalendar(BuildContext context) {
   return showDialog<void>(
     context: context,
-    builder: (_) => const _TaskCalendarDialog(),
+    builder: (context) {
+      if (hasPremium(context)) return const _TaskCalendarDialog();
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          const IgnorePointer(
+              child: ExcludeSemantics(child: _TaskCalendarDialog())),
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => Navigator.of(context).pop(),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                child: const ColoredBox(color: Colors.transparent),
+              ),
+            ),
+          ),
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Material(
+                type: MaterialType.transparency,
+                child: PremiumOffer(
+                  feature: PremiumFeature.calendar,
+                  onOpen: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
 }
 
