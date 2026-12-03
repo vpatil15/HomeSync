@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:geolocator/geolocator.dart';
 
+import '../../../../core/app_scope.dart';
+import '../../models/store.dart';
+import '../../services/location_service.dart';
+
+/// A small map on the Shopping List with pins for the grocery stores near
+/// the user. "Explore Nearby Stores" opens the full map.
 class NearbyStoresMap extends StatefulWidget {
   final double height;
   final bool interactive;
@@ -25,89 +30,78 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
   );
 
   bool _hasLocationPermission = false;
-  bool _loadingLocation = true;
-  String? _locationMessage;
+  bool _loading = true;
+  String? _message;
+  List<Store> _stores = const [];
 
   @override
   void initState() {
     super.initState();
-    _getUserLocation();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  Future<void> _getUserLocation() async {
-    try {
-      final serviceEnabled =
-          await Geolocator.isLocationServiceEnabled();
-
-      if (!serviceEnabled) {
-        _setLocationMessage('Please enable location services.');
-        return;
-      }
-
-      LocationPermission permission =
-          await Geolocator.checkPermission();
-
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-
-      if (permission == LocationPermission.denied) {
-        _setLocationMessage('Location permission was denied.');
-        return;
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        _setLocationMessage(
-          'Enable location permission in your device settings.',
-        );
-        return;
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
-
-      if (!mounted) return;
-
+  Future<void> _load() async {
+    final result = await const LocationService().getCurrentLocation();
+    if (!mounted) return;
+    final position = result.position;
+    if (position == null) {
       setState(() {
-        _hasLocationPermission = true;
-        _loadingLocation = false;
-        _locationMessage = null;
+        _loading = false;
+        _message = result.message;
       });
+      return;
+    }
 
-      await _mapController?.animateCamera(
-        CameraUpdate.newLatLngZoom(
-          LatLng(position.latitude, position.longitude),
-          13,
-        ),
-      );
-    } catch (error) {
-      _setLocationMessage('Could not retrieve your location.');
+    final here = LatLng(position.latitude, position.longitude);
+    setState(() => _hasLocationPermission = true);
+    await _mapController?.animateCamera(CameraUpdate.newLatLngZoom(here, 13));
+
+    try {
+      final stores = await AppScope.services(context).storeSearch.searchNearby(
+            latitude: here.latitude,
+            longitude: here.longitude,
+          );
+      if (!mounted) return;
+      setState(() {
+        _stores = stores;
+        _loading = false;
+        _message = null;
+      });
+    } on Exception catch (error) {
+      debugPrint('Store search failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _message = 'Could not find stores right now.';
+      });
     }
   }
 
-  void _setLocationMessage(String message) {
-    if (!mounted) return;
-
-    setState(() {
-      _loadingLocation = false;
-      _locationMessage = message;
-    });
-  }
+  Set<Marker> get _markers => {
+        for (final store in _stores)
+          Marker(
+            markerId: MarkerId(store.placeId),
+            position: LatLng(store.latitude, store.longitude),
+            infoWindow: InfoWindow(
+              title: store.name,
+              snippet: store.distanceMeters == null
+                  ? null
+                  : distanceLabel(store.distanceMeters!),
+            ),
+          ),
+      };
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       height: widget.height,
       child: Stack(
         children: [
           GoogleMap(
             initialCameraPosition: _defaultPosition,
-            onMapCreated: (controller) {
-              _mapController = controller;
-            },
+            onMapCreated: (controller) => _mapController = controller,
+            markers: _markers,
             myLocationEnabled: _hasLocationPermission,
             myLocationButtonEnabled:
                 widget.interactive && _hasLocationPermission,
@@ -119,8 +113,7 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
             tiltGesturesEnabled: widget.interactive,
             mapToolbarEnabled: false,
           ),
-
-          if (_loadingLocation)
+          if (_loading)
             const Positioned(
               top: 12,
               right: 12,
@@ -130,15 +123,24 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
                   child: SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 ),
               ),
             ),
-
-          if (_locationMessage != null)
+          if (!_loading && _message == null)
+            Positioned(
+              top: 10,
+              left: 10,
+              child: Chip(
+                avatar: Icon(Icons.storefront, size: 18, color: scheme.primary),
+                label: Text(_stores.isEmpty
+                    ? 'No stores nearby'
+                    : '${_stores.length} stores nearby'),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          if (_message != null)
             Positioned(
               left: 12,
               right: 12,
@@ -146,10 +148,7 @@ class _NearbyStoresMapState extends State<NearbyStoresMap> {
               child: Card(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
-                  child: Text(
-                    _locationMessage!,
-                    textAlign: TextAlign.center,
-                  ),
+                  child: Text(_message!, textAlign: TextAlign.center),
                 ),
               ),
             ),

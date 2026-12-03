@@ -108,8 +108,10 @@ Everything updates live, so a change on one phone appears on everyone's.
 ### Shopping List ⭐ Premium
 - Search for groceries and add them to the household's shared list.
 - Change quantities, remove items and view the cart.
-- A map that uses your location to show nearby stores, and lets you pick
-  one. *(Store search is still being improved.)*
+- **Nearby stores**: a map with pins for the grocery stores near you,
+  found with Google Places. **Explore Nearby Stores** opens a full map
+  with a list of stores, nearest first, and their distance. Tap a store to
+  see it on the map, or move the map and tap **Search this area**.
 
 ### Subscription
 - **Settings → Subscription** shows your plan, the prices ($4.99 USD / month or $39.99 USD / year),
@@ -152,7 +154,7 @@ decide which ones you get. See
 
 ## Coming soon
 - Real payments for the Premium subscription
-- Better nearby store search
+- Directions and opening hours for nearby stores
 - Email verification for new accounts
 
 ---

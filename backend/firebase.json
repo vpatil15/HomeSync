@@ -28,6 +28,17 @@
         "*.test.js",
         "*.local"
       ]
+    },
+    {
+      "source": "places",
+      "codebase": "places",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.js",
+        "*.local"
+      ]
     }
   ],
   "emulators": {

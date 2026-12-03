@@ -8,7 +8,7 @@ import '../widgets/shopping_search_bar.dart';
 import '../widgets/shopping_section_header.dart';
 import '../widgets/nearby_stores_map.dart';
 
-import 'google_maps_test_screen.dart';
+import 'nearby_stores_screen.dart';
 
 class ShoppingScreen extends StatefulWidget {
   const ShoppingScreen({super.key});
@@ -395,7 +395,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                                     Navigator.of(context).push(
                                       MaterialPageRoute(
                                         builder: (_) =>
-                                            const GoogleMapsTestScreen(),
+                                            const NearbyStoresScreen(),
                                       ),
                                     );
                                   },

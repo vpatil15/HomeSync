@@ -18,6 +18,8 @@ import '../features/profile/data/firestore_user_repository.dart';
 import '../features/profile/data/user_repository.dart';
 import '../features/shopping/data/shopping_repository.dart';
 import '../features/shopping/data/firebase_shopping_repository.dart';
+import '../features/shopping/data/firebase_store_search_service.dart';
+import '../features/shopping/data/store_search_service.dart';
 import 'app_config.dart';
 
 /// Every repository the app uses, in one place. The app uses the Firebase
@@ -34,6 +36,7 @@ class AppServices {
     required this.inviteEmails,
     this.reminders = const NoReminderService(),
     this.push = const NoPushService(),
+    this.storeSearch = const NoStoreSearchService(),
   });
 
   factory AppServices.firebase() {
@@ -49,6 +52,7 @@ class AppServices {
           scriptUrl: AppConfig.inviteEmailScriptUrl),
       reminders: LocalReminderService(),
       push: FirebasePushService(),
+      storeSearch: FirebaseStoreSearchService(),
     );
   }
 
@@ -66,4 +70,7 @@ class AppServices {
 
   /// Push notifications (Firebase Cloud Messaging) between household members.
   final PushService push;
+
+  /// Nearby grocery stores (Google Places API, through a Cloud Function).
+  final StoreSearchService storeSearch;
 }
