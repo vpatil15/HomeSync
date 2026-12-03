@@ -70,6 +70,7 @@ class MessageCard extends StatelessWidget {
           children: [
             if (message.hasPhoto)
               _MessagePhoto(
+                messageId: message.id,
                 stream: repository.watchMessagePhoto(householdId, message.id),
               ),
             if (message.text.isNotEmpty)
@@ -214,10 +215,22 @@ class MessageDayDivider extends StatelessWidget {
 }
 
 // The photo attached to a message. Tap it to see it full screen.
+//
+// The photo always takes the same space, before and after it loads, so the
+// chat never changes height while scrolling (that made long flings bounce
+// up and down on iPhone). Photos already loaded are remembered, so they
+// show straight away when scrolled back into view.
 class _MessagePhoto extends StatefulWidget {
+  final String messageId;
   final Stream<Uint8List?> stream;
 
-  const _MessagePhoto({required this.stream});
+  const _MessagePhoto({required this.messageId, required this.stream});
+
+  static const width = 220.0;
+  static const height = 220.0;
+
+  /// Photos already downloaded, by message id.
+  static final Map<String, Uint8List> _loaded = {};
 
   @override
   State<_MessagePhoto> createState() => _MessagePhotoState();
@@ -231,37 +244,44 @@ class _MessagePhotoState extends State<_MessagePhoto> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return StreamBuilder<Uint8List?>(
-      stream: _stream,
-      builder: (context, snapshot) {
-        final photo = snapshot.data;
+    return SizedBox(
+      width: _MessagePhoto.width,
+      height: _MessagePhoto.height,
+      child: StreamBuilder<Uint8List?>(
+        stream: _stream,
+        initialData: _MessagePhoto._loaded[widget.messageId],
+        builder: (context, snapshot) {
+          final photo = snapshot.data ?? _MessagePhoto._loaded[widget.messageId];
+          if (snapshot.data != null) {
+            _MessagePhoto._loaded[widget.messageId] = snapshot.data!;
+          }
 
-        if (photo == null) {
-          return Container(
-            height: 160,
-            width: 220,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
+          if (photo == null) {
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.center,
+              child: snapshot.connectionState == ConnectionState.waiting
+                  ? const CircularProgressIndicator()
+                  : const Icon(Icons.broken_image_outlined),
+            );
+          }
+
+          return GestureDetector(
+            onTap: () => showPhotoFullScreen(context, photo),
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
+              child: Image.memory(
+                photo,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
             ),
-            alignment: Alignment.center,
-            child: snapshot.connectionState == ConnectionState.waiting
-                ? const CircularProgressIndicator()
-                : const Icon(Icons.broken_image_outlined),
           );
-        }
-
-        return GestureDetector(
-          onTap: () => showPhotoFullScreen(context, photo),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240),
-              child: Image.memory(photo, fit: BoxFit.cover),
-            ),
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 }
