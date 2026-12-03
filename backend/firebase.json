@@ -39,6 +39,16 @@
         "*.test.js",
         "*.local"
       ]
+    },
+    {
+      "source": "functions-store",
+      "codebase": "store-search",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.local"
+      ]
     }
   ],
   "emulators": {

@@ -8,7 +8,6 @@ import '../widgets/shopping_search_bar.dart';
 import '../widgets/shopping_section_header.dart';
 import '../widgets/nearby_stores_map.dart';
 
-import 'nearby_stores_screen.dart';
 
 class ShoppingScreen extends StatefulWidget {
   const ShoppingScreen({super.key});
@@ -383,30 +382,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                                 ],
                               ),
                             ),
+                            // The map, the closest stores and the
+                            // "Explore Nearby Stores" button.
                             const NearbyStoresMap(
                               height: 180,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const NearbyStoresScreen(),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(
-                                    Icons.map_outlined,
-                                  ),
-                                  label: const Text(
-                                    'Explore Nearby Stores',
-                                  ),
-                                ),
-                              ),
                             ),
                           ],
                         ),
