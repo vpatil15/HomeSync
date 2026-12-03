@@ -400,33 +400,9 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                               ),
                             ),
 
-                            const NearbyStoresMap(
+                            NearbyStoresMap(
                               height: 180,
-                            ),
-
-                            Padding(
-                              padding:
-                                  const EdgeInsets.all(12),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            const GoogleMapsTestScreen(),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(
-                                    Icons.map_outlined,
-                                  ),
-                                  label: const Text(
-                                    'Explore Nearby Stores',
-                                  ),
-                                ),
-                              ),
-                            ),
+                              )
                           ],
                         ),
                       ),
