@@ -72,68 +72,71 @@ class _MessageComposerState extends State<MessageComposer> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+    final scheme = theme.colorScheme;
+    final pill = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(22),
+      borderSide: BorderSide.none,
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (_photo != null) _buildPhotoPreview(theme),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               IconButton(
                 tooltip: 'Add a photo',
                 onPressed: _sending ? null : _pickPhoto,
-                icon: Icon(
-                  Icons.add_a_photo_outlined,
-                  color: theme.colorScheme.primary,
-                ),
+                icon: Icon(Icons.add_a_photo_outlined, color: scheme.primary),
               ),
-              const SizedBox(width: 4),
               Expanded(
                 child: TextField(
                   controller: _controller,
+                  minLines: 1,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _sendMessage(),
+                  style: const TextStyle(fontSize: 15),
                   decoration: InputDecoration(
-                    hintText: 'Your message ...',
+                    hintText: 'Message',
                     hintStyle: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 20,
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 15,
                     ),
+                    isDense: true,
                     filled: true,
-                    fillColor: theme.colorScheme.surface,
+                    fillColor: scheme.surfaceContainerHigh,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
-                      vertical: 18,
+                      vertical: 10,
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5),
-                      borderSide: BorderSide(
-                        color: theme.colorScheme.outline,
-                        width: 1.5,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(5),
-                      borderSide: BorderSide(
-                        color: theme.colorScheme.outline,
-                        width: 1.5,
-                      ),
-                    ),
+                    border: pill,
+                    enabledBorder: pill,
+                    focusedBorder: pill,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              TextButton(
+              const SizedBox(width: 6),
+              IconButton.filled(
+                tooltip: 'Send',
                 onPressed: _sending ? null : _sendMessage,
-                child: Text(
-                  _sending ? 'Sending...' : 'Send',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
+                icon: _sending
+                    ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: scheme.onPrimary,
+                        ),
+                      )
+                    : const Icon(Icons.send_rounded, size: 20),
               ),
             ],
           ),
@@ -145,7 +148,7 @@ class _MessageComposerState extends State<MessageComposer> {
   // The picked photo, shown above the text box until it is sent
   Widget _buildPhotoPreview(ThemeData theme) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 4, 0, 8),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Stack(

@@ -11,6 +11,7 @@ class UserProfile {
     this.householdId,
     this.notifications = const NotificationSettings(),
     this.themeMode = ThemeMode.system,
+    this.isPremium = false,
   });
 
   final String uid;
@@ -27,6 +28,10 @@ class UserProfile {
   final NotificationSettings notifications;
   final ThemeMode themeMode;
 
+  /// Whether this person has HomeSync Premium (Finances, the calendar and
+  /// Shopping). Payments are not set up yet, so it is a switch in Settings.
+  final bool isPremium;
+
   String get fullName => '$firstName $lastName';
 
   String get initials => '${firstName.isEmpty ? '' : firstName[0]}'
@@ -41,6 +46,7 @@ class UserProfile {
     bool clearHousehold = false,
     NotificationSettings? notifications,
     ThemeMode? themeMode,
+    bool? isPremium,
   }) {
     return UserProfile(
       uid: uid,
@@ -51,12 +57,13 @@ class UserProfile {
       householdId: clearHousehold ? null : householdId ?? this.householdId,
       notifications: notifications ?? this.notifications,
       themeMode: themeMode ?? this.themeMode,
+      isPremium: isPremium ?? this.isPremium,
     );
   }
 }
 
-/// Which reminders the person wants. Saved now; push notifications that use
-/// them are added in the notifications milestone.
+/// Which reminders the person wants. Chore and bill reminders are scheduled
+/// on the phone (see features/notifications).
 class NotificationSettings {
   const NotificationSettings({
     this.choreReminders = true,

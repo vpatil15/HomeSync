@@ -1,0 +1,16 @@
+{
+  "name": "homesync-places",
+  "description": "HomeSync Cloud Functions: nearby grocery stores with Google Places API (New)",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "deploy": "firebase deploy --only functions:places"
+  },
+  "dependencies": {
+    "firebase-functions": "^6.4.0"
+  }
+}

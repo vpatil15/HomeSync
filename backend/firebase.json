@@ -17,6 +17,38 @@
         "*.test.js",
         "*.local"
       ]
+    },
+    {
+      "source": "notifications",
+      "codebase": "notifications",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.js",
+        "*.local"
+      ]
+    },
+    {
+      "source": "places",
+      "codebase": "places",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.test.js",
+        "*.local"
+      ]
+    },
+    {
+      "source": "functions-store",
+      "codebase": "store-search",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "*.local"
+      ]
     }
   ],
   "emulators": {

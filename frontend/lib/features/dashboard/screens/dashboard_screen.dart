@@ -4,9 +4,14 @@ import '../../../core/session.dart';
 import '../../../core/app_scope.dart';
 import '../../bulletin_board/presentation/screens/bulletin_board_screen.dart';
 import '../../shopping/presentation/screens/shopping_screen.dart';
+import '../../calendar/logic/task_calendar.dart';
+import '../../calendar/widgets/task_calendar_dialog.dart';
+import '../../chores/models/chore.dart';
 import '../../chores/screens/chores_screen.dart';
 import '../../expenses/screens/expenses_screen.dart';
 import '../../profile/screens/settings_screen.dart';
+import '../../subscription/premium.dart';
+import '../../subscription/widgets/premium_lock.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -26,6 +31,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     'Settings',
   ];
 
+  /// Shopping List and Finances need Premium.
+  static const _lockedTabs = {1, 3};
+
   final List<IconData> _screenIcons = const [
     Icons.chat_bubble_outline,
     Icons.shopping_bag_outlined,
@@ -33,8 +41,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     Icons.account_balance_wallet_outlined,
     Icons.tune,
   ];
-
-  Future<void> _logOut() => AppScope.services(context).auth.logOut();
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +66,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           userName: profile.firstName,
           repository: AppScope.services(context).bulletinBoard,
         ),
-        const ShoppingScreen(),
+        const PremiumLock(
+            feature: PremiumFeature.shopping, child: ShoppingScreen()),
         const ChoresScreen(),
-        const FinancesScreen(),
+        const PremiumLock(
+            feature: PremiumFeature.finances, child: FinancesScreen()),
         const SettingsScreen(),
       ];
 
@@ -75,11 +83,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         title: Text(_screenTitles[_selectedIndex]),
         actions: [
-          IconButton(
-            tooltip: 'Log out',
-            icon: const Icon(Icons.logout),
-            onPressed: _logOut,
-          ),
+          // Log out is in Settings > Account.
+          if (session.status == SessionStatus.ready) const _CalendarButton(),
         ],
       ),
       body: body,
@@ -101,7 +106,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   AppScope.session(context)
                       .invites
                       .any((invite) => !invite.alreadyJoined),
-              child: Icon(_screenIcons[index]),
+              child: _lockedTabs.contains(index) && !hasPremium(context)
+                  // A small lock on Premium tabs for Free members.
+                  ? Badge(
+                      backgroundColor: Colors.transparent,
+                      offset: const Offset(6, -4),
+                      label: Icon(Icons.lock, size: 11,
+                          color: theme.colorScheme.onSurfaceVariant),
+                      child: Icon(_screenIcons[index]),
+                    )
+                  : Icon(_screenIcons[index]),
             ),
             label: _screenTitles[index],
           ),
@@ -112,6 +126,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
           });
         },
       ),
+    );
+  }
+}
+
+/// Opens the calendar of my tasks. The number shows how many are due today.
+class _CalendarButton extends StatelessWidget {
+  const _CalendarButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.session(context);
+    final today = calendarDay(DateTime.now());
+    final dueToday = (tasksByDay(session.chores, session.currentMemberId,
+                from: today, to: today)[today] ??
+            const [])
+        .where((entry) => entry.chore.status != ChoreStatus.completed)
+        .length;
+    return IconButton(
+      tooltip: 'My calendar',
+      icon: Badge(
+        isLabelVisible: dueToday > 0,
+        label: Text('$dueToday'),
+        child: Icon(hasPremium(context)
+            ? Icons.calendar_month_outlined
+            : Icons.lock_clock_outlined),
+      ),
+      onPressed: () => showTaskCalendar(context),
     );
   }
 }

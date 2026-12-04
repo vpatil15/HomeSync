@@ -13,7 +13,7 @@ class BulletinTabs extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Align(
         alignment: Alignment.centerLeft,
         child: TabBar(
@@ -24,11 +24,15 @@ class BulletinTabs extends StatelessWidget {
           unselectedLabelColor:
               theme.colorScheme.onSurfaceVariant,
           labelStyle: const TextStyle(
-            fontSize: 23,
+            fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+          ),
           indicatorColor: theme.colorScheme.primary,
-          indicatorWeight: 4,
+          indicatorWeight: 3,
           dividerColor: Colors.transparent,
           tabs: const [
             Tab(text: 'Messages'),

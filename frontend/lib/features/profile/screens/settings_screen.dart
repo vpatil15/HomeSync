@@ -12,6 +12,8 @@ import '../../household/widgets/invite_actions.dart';
 import '../../household/widgets/invite_member_dialog.dart';
 import '../../household/widgets/pending_invite_card.dart';
 import '../models/user_profile.dart';
+import '../../subscription/premium.dart';
+import '../../subscription/screens/subscription_screen.dart';
 import '../widgets/member_avatar.dart';
 import 'edit_profile_screen.dart';
 
@@ -34,6 +36,36 @@ class SettingsScreen extends StatelessWidget {
     } on Exception {
       if (context.mounted) showSnack(context, 'Could not save. Try again.');
     }
+  }
+
+  /// Turns a reminder switch on or off. Turning one on asks for permission
+  /// to show notifications, and explains how to allow them if it was refused.
+  Future<void> _setReminders(BuildContext context, UserProfile profile,
+      NotificationSettings updated, bool turningOn) async {
+    final reminders = AppScope.services(context).reminders;
+    await _updateProfile(context, profile.copyWith(notifications: updated));
+    if (!turningOn || await reminders.requestPermission() || !context.mounted) {
+      return;
+    }
+    final openSettings = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Allow notifications'),
+        content: const Text('HomeSync needs permission to show reminders. '
+            'You can turn on notifications for HomeSync in Settings.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Open Settings'),
+          ),
+        ],
+      ),
+    );
+    if (openSettings == true) await reminders.openSettings();
   }
 
   Future<void> _chooseTheme(BuildContext context, UserProfile profile) async {
@@ -111,8 +143,12 @@ class SettingsScreen extends StatelessWidget {
       confirmLabel: 'Log Out',
     );
     if (confirmed && context.mounted) {
+      final services = AppScope.services(context);
+      final uid = AppScope.readSession(context).userId;
+      // This phone stops getting the person's notifications.
+      if (uid != null) await services.push.unregister(uid);
       // AuthGate shows the login screen once this finishes.
-      await AppScope.services(context).auth.logOut();
+      await services.auth.logOut();
     }
   }
 
@@ -168,6 +204,21 @@ class SettingsScreen extends StatelessWidget {
           ),
         ),
 
+        // ---------- Subscription ----------
+        const _SectionHeader('Subscription'),
+        ListTile(
+          leading: Icon(Icons.workspace_premium,
+              color: profile.isPremium
+                  ? Theme.of(context).colorScheme.primary
+                  : null),
+          title: const Text('Subscription'),
+          subtitle: Text(profile.isPremium
+              ? 'Premium · from $premiumPriceLabel'
+              : 'Free plan · Premium from $premiumPriceLabel'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _open(context, const SubscriptionScreen()),
+        ),
+
         // ---------- Household ----------
         const _SectionHeader('Household'),
         ListTile(
@@ -215,23 +266,19 @@ class SettingsScreen extends StatelessWidget {
         SwitchListTile(
           secondary: const Icon(Icons.cleaning_services_outlined),
           title: const Text('Chore reminders'),
-          subtitle: const Text('Due dates and approval requests'),
+          subtitle: const Text('9 AM on due dates, and approval requests'),
           value: notifications.choreReminders,
-          onChanged: (value) => _updateProfile(
-              context,
-              profile.copyWith(
-                  notifications:
-                      notifications.copyWith(choreReminders: value))),
+          onChanged: (value) => _setReminders(context, profile,
+              notifications.copyWith(choreReminders: value), value),
         ),
         SwitchListTile(
           secondary: const Icon(Icons.receipt_long_outlined),
           title: const Text('Bill reminders'),
-          subtitle: const Text('Upcoming and overdue bills'),
+          subtitle:
+              const Text('The day before, on the due date, and if overdue'),
           value: notifications.billReminders,
-          onChanged: (value) => _updateProfile(
-              context,
-              profile.copyWith(
-                  notifications: notifications.copyWith(billReminders: value))),
+          onChanged: (value) => _setReminders(context, profile,
+              notifications.copyWith(billReminders: value), value),
         ),
         SwitchListTile(
           secondary: const Icon(Icons.shopping_bag_outlined),
