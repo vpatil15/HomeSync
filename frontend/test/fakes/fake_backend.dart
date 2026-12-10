@@ -32,6 +32,10 @@ class FakeBackend {
 
   final Map<String, ({String uid, String password})> accounts = {};
   String? currentUid;
+
+  /// Acts like Firebase when the login is old: changing the password then
+  /// needs the current password.
+  bool requireRecentLogin = false;
   final Map<String, UserProfile> users = {};
   final Map<String, Household> households = {};
   final Map<String, Map<String, HouseholdMember>> members = {};
@@ -195,6 +199,23 @@ class _FakeAuth implements AuthRepository {
 
   @override
   Future<void> sendPasswordReset(String email) async {}
+
+  @override
+  Future<void> changePassword({
+    required String newPassword,
+    String? currentPassword,
+  }) async {
+    final entry = _db.accounts.entries
+        .firstWhere((e) => e.value.uid == _db.currentUid);
+    if (currentPassword != null) {
+      if (currentPassword != entry.value.password) {
+        throw const AuthException('Your current password is incorrect.');
+      }
+    } else if (_db.requireRecentLogin) {
+      throw const RecentLoginRequired();
+    }
+    _db.accounts[entry.key] = (uid: entry.value.uid, password: newPassword);
+  }
 }
 
 class _FakeUsers implements UserRepository {

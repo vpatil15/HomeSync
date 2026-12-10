@@ -4,7 +4,6 @@ import '../../../core/app_scope.dart';
 import '../../../core/session.dart';
 import '../../../shared/widgets/confirm_dialog.dart';
 import '../../../shared/widgets/snack.dart';
-import '../../auth/data/auth_repository.dart';
 import '../../household/screens/household_details_screen.dart';
 import '../../household/screens/members_screen.dart';
 import '../../household/widgets/household_actions.dart';
@@ -14,6 +13,7 @@ import '../../household/widgets/pending_invite_card.dart';
 import '../models/user_profile.dart';
 import '../../subscription/premium.dart';
 import '../../subscription/screens/subscription_screen.dart';
+import '../widgets/change_password_dialog.dart';
 import '../widgets/member_avatar.dart';
 import 'edit_profile_screen.dart';
 
@@ -98,21 +98,9 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _changePassword(BuildContext context, String email) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: 'Change password?',
-      message: "We'll email a link to $email where you can choose a new "
-          'password.',
-      confirmLabel: 'Send Link',
-    );
-    if (!confirmed || !context.mounted) return;
-    try {
-      await AppScope.services(context).auth.sendPasswordReset(email);
-      if (context.mounted) showSnack(context, 'Password reset email sent');
-    } on AuthException catch (e) {
-      if (context.mounted) showSnack(context, e.message);
-    }
+  Future<void> _changePassword(BuildContext context) async {
+    final changed = await showChangePasswordDialog(context);
+    if (changed && context.mounted) showSnack(context, 'Password updated');
   }
 
   Future<void> _leaveHousehold(BuildContext context, Session session) async {
@@ -310,7 +298,7 @@ class SettingsScreen extends StatelessWidget {
         ListTile(
           leading: const Icon(Icons.lock_reset_outlined),
           title: const Text('Change password'),
-          onTap: () => _changePassword(context, profile.email),
+          onTap: () => _changePassword(context),
         ),
         if (!session.isOwner)
           ListTile(
