@@ -135,6 +135,57 @@ void main() {
         ThemeMode.dark);
   });
 
+  testWidgets('change password with a new and confirmed password',
+      (tester) async {
+    final setup = householdWithAda();
+    await pumpApp(tester, setup.backend);
+    await openTab(tester, 'Settings');
+
+    await tester.tap(find.text('Change password'));
+    await tester.pumpAndSettle();
+
+    // The two passwords must match.
+    await enterField(tester, 'New password', 'newpass1');
+    await enterField(tester, 'Confirm new password', 'different');
+    await tester.tap(find.text('Update Password'));
+    await tester.pumpAndSettle();
+    expect(find.text('Passwords do not match'), findsOneWidget);
+
+    await enterField(tester, 'Confirm new password', 'newpass1');
+    await tester.tap(find.text('Update Password'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Password updated'), findsOneWidget);
+    expect(setup.backend.accounts['ada@example.com']!.password, 'newpass1');
+  });
+
+  testWidgets('change password asks for the current one after an old login',
+      (tester) async {
+    final setup = householdWithAda();
+    setup.backend.requireRecentLogin = true;
+    await pumpApp(tester, setup.backend);
+    await openTab(tester, 'Settings');
+
+    await tester.tap(find.text('Change password'));
+    await tester.pumpAndSettle();
+    await enterField(tester, 'New password', 'newpass1');
+    await enterField(tester, 'Confirm new password', 'newpass1');
+    await tester.tap(find.text('Update Password'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Current password'), findsOneWidget);
+    await enterField(tester, 'Current password', 'wrong');
+    await tester.tap(find.text('Update Password'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your current password is incorrect.'), findsOneWidget);
+
+    await enterField(tester, 'Current password', 'secret1');
+    await tester.tap(find.text('Update Password'));
+    await tester.pumpAndSettle();
+    expect(find.text('Password updated'), findsOneWidget);
+    expect(setup.backend.accounts['ada@example.com']!.password, 'newpass1');
+  });
+
   testWidgets('log out from Settings returns to login', (tester) async {
     final setup = householdWithAda();
     await pumpApp(tester, setup.backend);

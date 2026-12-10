@@ -53,6 +53,38 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
+  @override
+  Future<void> changePassword({
+    required String newPassword,
+    String? currentPassword,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null || user.email == null) {
+      throw const AuthException('Please log in again.');
+    }
+    if (currentPassword != null) {
+      try {
+        await user.reauthenticateWithCredential(EmailAuthProvider.credential(
+          email: user.email!,
+          password: currentPassword,
+        ));
+      } on FirebaseAuthException catch (e) {
+        throw AuthException(switch (e.code) {
+          'invalid-credential' ||
+          'wrong-password' =>
+            'Your current password is incorrect.',
+          _ => _messageFor(e),
+        });
+      }
+    }
+    try {
+      await user.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'requires-recent-login') throw const RecentLoginRequired();
+      throw AuthException(_messageFor(e));
+    }
+  }
+
   /// Turns Firebase error codes into messages a person can act on.
   String _messageFor(FirebaseAuthException e) {
     switch (e.code) {
